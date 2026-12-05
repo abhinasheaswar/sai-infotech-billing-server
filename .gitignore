@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.env
+.env.local
+.env.*.local
+.neon
+*.db
+.venv/
+venv/
+.vercel/
+.neon
+node_modules/
+.env.local
