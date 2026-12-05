@@ -1,0 +1,29 @@
+# Secrets & Neon local config (NEVER commit)
+.env
+.env.local
+.env.*.local
+.neon
+*.db
+
+# Python & PyInstaller build outputs (dist/ EXEs may bundle local .env.local)
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+SAI_INFOTECH_Billing/build/
+SAI_INFOTECH_Billing/dist/
+
+# Android Studio / Gradle local outputs
+android_app/.gradle/
+android_app/.idea/
+android_app/local.properties
+android_app/build/
+android_app/app/build/
+android_app/captures/
+android_app/*.iml
+
+# Misc
+.vercel/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SAI INFOTECH Billing</string>
+    <string name="setup_needed_title">Connect to Cloud Server</string>
+    <string name="setup_needed_desc">Enter your free Vercel or Railway Cloud Server URL to share customers &amp; invoices with your PC billing app.</string>
+    <string name="connection_error_title">Cannot Connect to Server</string>
+</resources>

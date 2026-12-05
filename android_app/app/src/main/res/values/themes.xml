@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SaiInfotechBilling" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/sai_blue</item>
+        <item name="colorPrimaryVariant">@color/sai_blue_dark</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/sai_orange</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+        <item name="android:statusBarColor">@color/sai_blue_dark</item>
+    </style>
+</resources>
