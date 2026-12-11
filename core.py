@@ -18,6 +18,7 @@ from billing_utils import (
     amount_words,
     build_upi_uri,
     dmy_month_key,
+    format_staff_display_name,
     generate_upi_qr_png_bytes,
     normalize_date_dmy,
     normalize_phone,
@@ -733,6 +734,10 @@ def _format_invoice_row(row: dict) -> dict:
             out["payment_status"] = "PARTIAL"
         else:
             out["payment_status"] = "UNPAID"
+    cbu = str(out.get("created_by_username") or "").strip()
+    cbn = str(out.get("created_by_name") or "").strip()
+    if cbu or cbn:
+        out["created_by_name"] = format_staff_display_name(cbn, cbu)
     if "updated_at" in out and out["updated_at"] is not None:
         out["updated_at"] = str(out["updated_at"])
     return out
@@ -744,6 +749,10 @@ def _format_quotation_row(row: dict) -> dict:
     for k in ("subtotal", "discount_amount", "gst", "total"):
         if k in out and out[k] is not None:
             out[k] = round(float(out[k]), 2)
+    cbu = str(out.get("created_by_username") or "").strip()
+    cbn = str(out.get("created_by_name") or "").strip()
+    if cbu or cbn:
+        out["created_by_name"] = format_staff_display_name(cbn, cbu)
     if "updated_at" in out and out["updated_at"] is not None:
         out["updated_at"] = str(out["updated_at"])
     return out
@@ -871,13 +880,9 @@ def _save_invoice_record(db: DBAdapter, payload: dict, from_sync: bool = False, 
             u_row = db.fetchone("SELECT username, full_name FROM app_users WHERE LOWER(username) = LOWER(?)", (sess_u,))
             if u_row:
                 created_by_user = str(u_row.get("username") or sess_u)
-                created_by_name = str(u_row.get("full_name") or "").strip() or (
-                    "SAI INFOTECH" if normalize_username(created_by_user) == DEFAULT_ADMIN_USER else created_by_user
-                )
-            elif normalize_username(sess_u) == DEFAULT_ADMIN_USER:
-                created_by_name = "SAI INFOTECH"
-    if created_by_user and not created_by_name:
-        created_by_name = "SAI INFOTECH" if normalize_username(created_by_user) == DEFAULT_ADMIN_USER else created_by_user
+                created_by_name = str(u_row.get("full_name") or "").strip()
+    if created_by_user or created_by_name:
+        created_by_name = format_staff_display_name(created_by_name, created_by_user)
 
     if existing:
         db.execute(
@@ -1089,7 +1094,7 @@ def _compute_staff_billing_summary(db: DBAdapter) -> list:
         st = str(u.get("status") or ("approved" if u.get("is_active") else "pending")).strip().lower()
         if st != "approved":
             continue
-        disp = str(u.get("full_name") or "").strip() or ("SAI INFOTECH" if normalize_username(uname) == DEFAULT_ADMIN_USER else uname)
+        disp = format_staff_display_name(u.get("full_name") or "", uname)
         by_user[key] = {
             "username": uname,
             "full_name": disp,
@@ -1109,7 +1114,7 @@ def _compute_staff_billing_summary(db: DBAdapter) -> list:
         if st_up == "CANCELLED" or "[CANCELLED]" in notes_up:
             continue
         cu = str(inv.get("created_by_username") or "").strip() or DEFAULT_ADMIN_USER
-        cn = str(inv.get("created_by_name") or "").strip() or cu
+        cn = format_staff_display_name(inv.get("created_by_name") or "", cu)
         key = cu.lower()
         if key not in by_user:
             by_user[key] = {
@@ -1194,14 +1199,14 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             body_json = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
         except Exception:
             return json_resp({"ok": False, "error": "Invalid JSON body."}, status=400)
-        full_name = str(body_json.get("full_name") or "").strip()
+        full_name = format_staff_display_name(body_json.get("full_name") or "")
         raw_user = str(body_json.get("username") or "").strip()
         uname = raw_user.lower().replace(" ", "")
         password = str(body_json.get("password") or "")
         if not full_name:
             return json_resp({"ok": False, "error": "Full Name is required."}, status=400)
         if not re.match(r"^sai_[a-z0-9_]{2,}$", uname):
-            return json_resp({"ok": False, "error": "Username must follow sai_<name> format (e.g. sai_kiran)."}, status=400)
+            return json_resp({"ok": False, "error": "Username must follow sai_<name> format (e.g. sai_akhil)."}, status=400)
         if len(password) < 4:
             return json_resp({"ok": False, "error": "Password must be at least 4 characters."}, status=400)
         db_reg = DBAdapter(direct=False)
@@ -1219,7 +1224,7 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             created = db_reg.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE username = ?", (uname,))
             return json_resp({
                 "ok": True,
-                "message": "Account request submitted. Account pending Admin approval. Please contact SAI INFOTECH.",
+                "message": "Request submitted! Account pending Admin approval from SAI INFOTECH",
                 "user": _format_user_row(created),
             }, status=201)
         finally:

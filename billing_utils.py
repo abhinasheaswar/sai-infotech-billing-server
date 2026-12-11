@@ -193,3 +193,25 @@ def normalize_date_dmy(val: str) -> str:
 def dmy_month_key(val: str) -> str:
     d = normalize_date_dmy(val)
     return d[3:10] if len(d) >= 10 else ""
+
+
+def format_staff_display_name(full_name: str = "", username: str = "") -> str:
+    """Return clean human display name (e.g., 'Akhil', 'Roshan', 'SAI INFOTECH') — never 'sai_<name>'."""
+    fn = str(full_name or "").strip()
+    un = str(username or "").strip()
+    un_clean = un.lower().replace(" ", "")
+    if un_clean == "saiinfotech":
+        return "SAI INFOTECH"
+    if fn and not fn.lower().startswith("sai_"):
+        if fn == fn.lower():
+            return " ".join(w.capitalize() for w in fn.split())
+        return fn
+    raw = fn if fn else un
+    if not raw:
+        return ""
+    if raw.lower().startswith("sai_"):
+        raw = raw[4:]
+    raw = raw.replace("_", " ").strip()
+    if raw.lower().replace(" ", "") in ("saiinfotech", "sai infotech"):
+        return "SAI INFOTECH"
+    return " ".join(w.capitalize() for w in raw.split()) if raw else un

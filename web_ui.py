@@ -559,32 +559,32 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
         <label class="chk-row"><input id="login-remember" type="checkbox" checked> Keep me signed in</label>
         <div class="err-pill" id="login-err"></div>
+        <div id="login-info" style="display:none;background:var(--green-soft-bg);color:var(--green-soft-fg);padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
         <button class="btn btn-orange btn-lg btn-block" onclick="submitLogin()">Login</button>
         <button type="button" class="btn btn-soft btn-block" id="btn-show-register" style="margin-top:10px;" onclick="toggleLoginMode(true)">➕ Create User</button>
       </div>
 
       <div id="login-register-view" style="display:none;">
-        <h2>Create Staff User</h2>
+        <h2>Create User / Request Account</h2>
         <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Submit a staff account request. An Administrator must approve it before sign-in.</div>
         <div class="field-wrap">
           <label class="field-lbl">Full Name *</label>
-          <input id="reg-name" placeholder="e.g. Akhil Kumar">
+          <input id="reg-name" placeholder="e.g. Akhil" oninput="onRegFullNameInput(this.value)">
         </div>
         <div class="field-wrap">
-          <label class="field-lbl">Username * (must start with <code>sai_</code>)</label>
-          <input id="reg-user" placeholder="e.g. sai_akhil" oninput="this.value=this.value.toLowerCase().replace(/\s+/g,'')">
+          <label class="field-lbl">Username * (<code>sai_&lt;name&gt;</code> format)</label>
+          <input id="reg-user" placeholder="e.g. sai_akhil" oninput="_regUserEdited=true;this.value=this.value.toLowerCase().replace(/\s+/g,'')">
         </div>
         <div class="field-wrap">
           <label class="field-lbl">Password * (min 4 characters)</label>
-          <input id="reg-pass" type="password" placeholder="Create password">
+          <input id="reg-pass" type="password" placeholder="Enter password">
         </div>
         <div class="field-wrap">
           <label class="field-lbl">Confirm Password *</label>
-          <input id="reg-pass2" type="password" placeholder="Repeat password" onkeydown="if(event.key==='Enter')submitRegister()">
+          <input id="reg-pass2" type="password" placeholder="Confirm password" onkeydown="if(event.key==='Enter')submitRegister()">
         </div>
         <div class="err-pill" id="reg-err"></div>
-        <div id="reg-ok" style="display:none;background:var(--green-soft-bg);color:var(--green-soft-fg);padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
-        <button type="button" class="btn btn-orange btn-lg btn-block" onclick="submitRegister()">Submit Request</button>
+        <button type="button" class="btn btn-orange btn-lg btn-block" onclick="submitRegister()">Request Approval</button>
         <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="toggleLoginMode(false)">← Back to Sign In</button>
       </div>
     </div>
@@ -1130,8 +1130,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
             <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing_Setup.exe" target="_blank" rel="noopener">💻 Setup Installer (.exe)</a>
-            <a class="btn btn-soft btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.exe" target="_blank" rel="noopener">⚡ Standalone (.exe)</a>
-            <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/app-release.apk" target="_blank" rel="noopener">📱 Android App (.apk)</a>
+            <a class="btn btn-soft btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.exe" target="_blank" rel="noopener">⚡ Portable App (.exe)</a>
+            <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.apk" target="_blank" rel="noopener">📱 Android App (.apk)</a>
           </div>
         </div>
         <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;text-align:center;">
@@ -1383,10 +1383,37 @@ async function flushOfflineQueue() {
 function getAuthToken() {
   return localStorage.getItem("sai_auth_token") || sessionStorage.getItem("sai_auth_token") || "";
 }
-function showLogin(msg = "") {
+let _regUserEdited = false;
+function formatStaffDisplayName(fullName, username) {
+  let fn = String(fullName || "").trim();
+  const un = String(username || "").trim();
+  if (un.toLowerCase().replace(/\s+/g, "") === "saiinfotech") return "SAI INFOTECH";
+  if (fn && !fn.toLowerCase().startsWith("sai_")) {
+    if (fn === fn.toLowerCase()) return fn.split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+    return fn;
+  }
+  let raw = fn || un;
+  if (!raw) return "";
+  if (raw.toLowerCase().startsWith("sai_")) raw = raw.slice(4);
+  raw = raw.replace(/_/g, " ").trim();
+  if (raw.toLowerCase().replace(/\s+/g, "") === "saiinfotech") return "SAI INFOTECH";
+  return raw ? raw.split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ") : un;
+}
+function onRegFullNameInput(val) {
+  if (_regUserEdited) return;
+  const slug = String(val || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const uEl = document.getElementById("reg-user");
+  if (uEl) uEl.value = slug ? ("sai_" + slug) : "";
+}
+function showLogin(msg = "", infoMsg = "") {
   const err = document.getElementById("login-err");
   err.textContent = msg;
   err.style.display = msg ? "block" : "none";
+  const inf = document.getElementById("login-info");
+  if (inf) {
+    inf.textContent = infoMsg;
+    inf.style.display = infoMsg ? "block" : "none";
+  }
   toggleLoginMode(false);
   document.getElementById("login-screen").classList.add("open");
   setTimeout(() => document.getElementById("login-user")?.focus(), 80);
@@ -1397,8 +1424,10 @@ function toggleLoginMode(registerMode) {
   if (s) s.style.display = registerMode ? "none" : "block";
   if (r) r.style.display = registerMode ? "block" : "none";
   const re = document.getElementById("reg-err"); if (re) re.style.display = "none";
-  const ro = document.getElementById("reg-ok"); if (ro) ro.style.display = "none";
-  if (registerMode) setTimeout(() => document.getElementById("reg-name")?.focus(), 60);
+  if (registerMode) {
+    _regUserEdited = false;
+    setTimeout(() => document.getElementById("reg-name")?.focus(), 60);
+  }
 }
 async function submitRegister() {
   const fullName = (document.getElementById("reg-name")?.value || "").trim();
@@ -1406,16 +1435,16 @@ async function submitRegister() {
   const p1 = document.getElementById("reg-pass")?.value || "";
   const p2 = document.getElementById("reg-pass2")?.value || "";
   const errEl = document.getElementById("reg-err");
-  const okEl = document.getElementById("reg-ok");
-  errEl.style.display = "none"; okEl.style.display = "none";
+  errEl.style.display = "none";
   if (!fullName) { errEl.textContent = "Full Name is required."; errEl.style.display = "block"; return; }
   if (!/^sai_[a-z0-9_]{2,}$/.test(uname)) {
-    errEl.textContent = "Username must be in sai_<name> format (e.g. sai_kiran).";
+    errEl.textContent = "Username must be in sai_<name> format (e.g. sai_akhil).";
     errEl.style.display = "block";
     return;
   }
+  if (!p1 || !p2) { errEl.textContent = "Password and Confirm Password are required."; errEl.style.display = "block"; return; }
   if (p1.length < 4) { errEl.textContent = "Password must be at least 4 characters."; errEl.style.display = "block"; return; }
-  if (p1 !== p2) { errEl.textContent = "Passwords do not match."; errEl.style.display = "block"; return; }
+  if (p1 !== p2) { errEl.textContent = "Password and Confirm Password do not match."; errEl.style.display = "block"; return; }
   try {
     const res = await fetch("/api/auth/register", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -1427,10 +1456,18 @@ async function submitRegister() {
       errEl.style.display = "block";
       return;
     }
-    okEl.textContent = d.message || "Request submitted! Account pending Admin approval. Please contact SAI INFOTECH.";
-    okEl.style.display = "block";
+    const okMsg = "Request submitted! Account pending Admin approval from SAI INFOTECH";
+    document.getElementById("reg-name").value = "";
+    document.getElementById("reg-user").value = "";
     document.getElementById("reg-pass").value = "";
     document.getElementById("reg-pass2").value = "";
+    _regUserEdited = false;
+    toggleLoginMode(false);
+    const inf = document.getElementById("login-info");
+    if (inf) { inf.textContent = okMsg; inf.style.display = "block"; }
+    const lerr = document.getElementById("login-err");
+    if (lerr) lerr.style.display = "none";
+    toast(okMsg);
   } catch (e) {
     errEl.textContent = "Connection error: " + e.message;
     errEl.style.display = "block";
@@ -1655,7 +1692,8 @@ async function loadDashboard() {
       const rec = ALL_INVOICES.slice(0, 5);
       document.getElementById("home-recent-bills").innerHTML = rec.length ? rec.map(i => {
         const pst = i.payment_status || (i.status === "CANCELLED" ? "CANCELLED" : "PAID");
-        const byWho = i.created_by_name || i.created_by_username ? ` • By ${esc(i.created_by_name || i.created_by_username)}` : "";
+        const cleanStaff = formatStaffDisplayName(i.created_by_name, i.created_by_username);
+        const byWho = cleanStaff ? ` • Billed by: ${esc(cleanStaff)}` : "";
         return `<div class="list-row">
           <div>
             <div style="font-weight:800;color:var(--heading);">${esc(i.invoice_no)} <span class="status-pill st-${esc(pst)}">${esc(pst)}</span></div>
@@ -1700,10 +1738,12 @@ function renderDocsList() {
     if (!list.length) { wrap.innerHTML = "<div class='card' style='color:var(--muted);'>No bills found.</div>"; return; }
     wrap.innerHTML = list.map(i => {
       const pst = i.payment_status || (i.status === "CANCELLED" ? "CANCELLED" : "PAID");
+      const cleanStaff = formatStaffDisplayName(i.created_by_name, i.created_by_username);
+      const byStr = cleanStaff ? ` • Billed by: ${esc(cleanStaff)}` : "";
       return `<div class="list-row">
         <div>
           <div style="font-weight:800;color:var(--heading);">${esc(i.invoice_no)} <span class="status-pill st-${esc(pst)}">${esc(pst)}</span></div>
-          <div style="font-size:12px;color:var(--muted);margin-top:3px;">${esc(i.customer)} ${i.customer_phone?'• '+esc(i.customer_phone):''} • ${esc(i.invoice_date)} • ${esc(i.payment_mode)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">${esc(i.customer)} ${i.customer_phone?'• '+esc(i.customer_phone):''} • ${esc(i.invoice_date)} • ${esc(i.payment_mode)}${byStr}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <strong style="font-size:15px;color:var(--text);">${money(i.total)}</strong>
@@ -2409,6 +2449,7 @@ function renderPrintSheet() {
         <div>No: <strong>${esc(docNo)}</strong> | Date: ${esc(docDate)}</div>
         <div>Bill To: ${esc(doc.customer)} ${doc.customer_phone?'('+esc(doc.customer_phone)+')':''}</div>
         ${doc.customer_gstin ? `<div>Cust GSTIN: ${esc(doc.customer_gstin)}</div>` : ""}
+        ${(!isQuo && (doc.created_by_name || doc.created_by_username)) ? `<div>Billed by: ${esc(formatStaffDisplayName(doc.created_by_name, doc.created_by_username))}</div>` : ""}
       </div>
       <div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;font-weight:800;display:flex;justify-content:space-between;">
         <span>ITEM / QTY x PRICE</span><span>TOTAL</span>
@@ -2467,6 +2508,7 @@ function renderPrintSheet() {
         <div style="font-size:18px;font-weight:800;color:var(--blue);">${title}</div>
         <div style="font-size:12px;"><strong>${isQuo?'Quotation':'Invoice'}:</strong> ${esc(docNo)}</div>
         <div style="font-size:12px;"><strong>Date:</strong> ${esc(docDate)}</div>
+        ${(!isQuo && (doc.created_by_name || doc.created_by_username)) ? `<div style="font-size:12px;"><strong>Billed by:</strong> ${esc(formatStaffDisplayName(doc.created_by_name, doc.created_by_username))}</div>` : ""}
         ${isQuo && doc.validity_date ? `<div style="font-size:12px;"><strong>Valid Till:</strong> ${esc(doc.validity_date)}</div>` : ""}
       </div>
     </div>
@@ -2507,7 +2549,9 @@ function formatDocShareText(d) {
   );
   const gstVal = Number(d.gst || 0);
   const upiTxt = (COMPANY.upi_enabled && COMPANY.upi_id) ? `\nPay via UPI: ${COMPANY.upi_id} (${COMPANY.upi_name || COMPANY.business_name})` : "";
-  return `*${COMPANY.business_name || 'SAI INFOTECH'}*\nDoc: ${no} | Date: ${d.invoice_date || d.quotation_date}\nCustomer: ${d.customer}${d.customer_phone ? ' (' + d.customer_phone + ')' : ''}\n\n${lines.join("\n")}\n\nSubtotal: ${money(d.subtotal)}${Number(d.discount_amount||0)>0 ? '\nDiscount: -' + money(d.discount_amount) : ''}${gstVal > 0 ? '\nGST: ' + money(gstVal) : ''}\n*Grand Total: ${money(d.total)}*${upiTxt}\nThank you for your business!`;
+  const cleanStaff = formatStaffDisplayName(d.created_by_name, d.created_by_username);
+  const billedLine = cleanStaff ? `\nBilled by: ${cleanStaff}` : "";
+  return `*${COMPANY.business_name || 'SAI INFOTECH'}*\nDoc: ${no} | Date: ${d.invoice_date || d.quotation_date}${billedLine}\nCustomer: ${d.customer}${d.customer_phone ? ' (' + d.customer_phone + ')' : ''}\n\n${lines.join("\n")}\n\nSubtotal: ${money(d.subtotal)}${Number(d.discount_amount||0)>0 ? '\nDiscount: -' + money(d.discount_amount) : ''}${gstVal > 0 ? '\nGST: ' + money(gstVal) : ''}\n*Grand Total: ${money(d.total)}*${upiTxt}\nThank you for your business!`;
 }
 function shareCurrentDoc() {
   if (!CURRENT_PRINT_DOC) return;
@@ -3624,19 +3668,20 @@ function renderStaffBillingTable(rows) {
   return `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
     <thead><tr style="border-bottom:1.5px solid var(--border);text-align:left;color:var(--muted);font-size:11.5px;">
       <th style="padding:8px 6px;">Staff Member</th>
-      <th style="padding:8px 6px;">Username</th>
       <th style="padding:8px 6px;text-align:right;">Bills Generated</th>
       <th style="padding:8px 6px;text-align:right;">Total Sales</th>
       <th style="padding:8px 6px;text-align:right;">Latest Invoice Date</th>
     </tr></thead>
     <tbody>
-      ${rows.map(r => `<tr style="border-bottom:1px solid var(--border);">
-        <td style="padding:9px 6px;font-weight:700;color:var(--heading);">${esc(r.full_name || r.username)} <span class="status-pill st-${esc(String(r.role||'staff').toUpperCase())}">${esc(String(r.role||'staff').toUpperCase())}</span></td>
-        <td style="padding:9px 6px;color:var(--muted);">@${esc(r.username)}</td>
-        <td style="padding:9px 6px;text-align:right;font-weight:800;color:var(--blue);">${Number(r.total_bills || 0)}</td>
-        <td style="padding:9px 6px;text-align:right;font-weight:700;">${money(r.total_amount || 0)}</td>
-        <td style="padding:9px 6px;text-align:right;color:var(--muted);">${esc(r.latest_invoice_date || "—")}</td>
-      </tr>`).join("")}
+      ${rows.map(r => {
+        const cleanName = formatStaffDisplayName(r.full_name, r.username);
+        return `<tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:9px 6px;font-weight:700;color:var(--heading);">${esc(cleanName)} <span class="status-pill st-${esc(String(r.role||'staff').toUpperCase())}">${esc(String(r.role||'staff').toUpperCase())}</span></td>
+          <td style="padding:9px 6px;text-align:right;font-weight:800;color:var(--blue);">${Number(r.total_bills || 0)}</td>
+          <td style="padding:9px 6px;text-align:right;font-weight:700;">${money(r.total_amount || 0)}</td>
+          <td style="padding:9px 6px;text-align:right;color:var(--muted);">${esc(r.latest_invoice_date || "—")}</td>
+        </tr>`;
+      }).join("")}
     </tbody>
   </table></div>`;
 }
@@ -3893,9 +3938,9 @@ function openDownloadsModal() {
     <div class="list-row">
       <div>
         <div style="font-weight:800;color:var(--heading);">📱 Android Mobile App (.apk)</div>
-        <div style="font-size:12px;color:var(--muted);" id="dl-apk-meta">app-release.apk • Camera ML Kit + Bluetooth Print</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-apk-meta">SAI_INFOTECH_Billing.apk • Camera ML Kit + Bluetooth Print</div>
       </div>
-      <a id="dl-apk-link" class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/app-release.apk" target="_blank" rel="noopener">Download APK</a>
+      <a id="dl-apk-link" class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.apk" target="_blank" rel="noopener">Download APK</a>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
       <button class="btn btn-soft" style="flex:1;" onclick="checkGitHubReleases()">⟳ Refresh Release Assets</button>
@@ -3914,7 +3959,7 @@ async function checkGitHubReleases(showToast = true) {
       const mapAssets = [
         ["SAI_INFOTECH_Billing_Setup.exe", "dl-setup-link", "dl-setup-meta", "Windows Setup"],
         ["SAI_INFOTECH_Billing.exe", "dl-exe-link", "dl-exe-meta", "Standalone EXE"],
-        ["app-release.apk", "dl-apk-link", "dl-apk-meta", "Android APK"],
+        ["SAI_INFOTECH_Billing.apk", "dl-apk-link", "dl-apk-meta", "Android APK"],
       ];
       mapAssets.forEach(([fname, linkId, metaId, label]) => {
         const asset = assets.find(a => String(a.name || "").toLowerCase() === fname.toLowerCase());
