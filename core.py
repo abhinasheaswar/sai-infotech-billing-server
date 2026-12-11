@@ -1106,6 +1106,18 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             return json_resp({"ok": False, "error": "Not signed in."}, status=401)
         return json_resp({"ok": True, **info})
 
+    # Generic QR PNG generator for product barcode/QR labels
+    if path == "/api/qr.png" and method == "GET":
+        if not _check_auth(headers_lc, query):
+            return json_resp({"ok": False, "error": "Unauthorized."}, status=401)
+        txt = str((query.get("text", [""])[0] or "")).strip()
+        if not txt:
+            return 400, "text/plain", b"Missing text parameter"
+        png_bytes = generate_upi_qr_png_bytes(txt)
+        if not png_bytes:
+            return 500, "text/plain", b"QR generator unavailable"
+        return 200, "image/png", png_bytes
+
     # Dynamic UPI QR PNG endpoint (supports ?amount=...&doc_no=... or token)
     if path == "/api/upi-qr.png" and method == "GET":
         if not _check_auth(headers_lc, query):

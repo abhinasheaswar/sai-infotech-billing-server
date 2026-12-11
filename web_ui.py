@@ -17,6 +17,19 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SAI INFOTECH | Billing &amp; Inventory</title>
 <link rel="icon" type="image/png" href="/assets/logo.png">
+<script>
+  (function () {
+    try {
+      var th = localStorage.getItem("sai_theme_mode") || "SYSTEM";
+      var zm = parseInt(localStorage.getItem("sai_zoom_pct") || "100", 10);
+      var dark = th === "DARK" || (th === "SYSTEM" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var r = document.documentElement;
+      if (dark || th === "HIGH_CONTRAST") r.classList.add("theme-dark");
+      if (th === "HIGH_CONTRAST") r.classList.add("theme-hc");
+      r.style.zoom = (Math.max(80, Math.min(150, zm)) / 100).toFixed(2);
+    } catch (e) {}
+  })();
+</script>
 <style>
   :root {
     --blue: #1A365D;
@@ -70,7 +83,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     --bill-brown: #8B5A2B;
     --bill-border: #C5CED6;
   }
-  body.theme-dark {
+  html.theme-dark, body.theme-dark {
     --bg: #0F172A;
     --card: #1E293B;
     --card-alt: #172133;
@@ -113,12 +126,27 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     --wip-txt: #FDE68A;
     --wip-sub: #CBD5E1;
   }
-  body.theme-dark .rail-btn { color: #CBD5E1; }
-  body.theme-dark .rail-btn:hover { background: #1E293B; color: #FFFFFF; }
-  body.theme-dark .rail-btn.active { background: var(--rail-act-bg); color: var(--rail-act-fg); box-shadow: inset 4px 0 0 var(--orange); }
-  body.theme-dark .list-row:hover { border-color: #475569; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
-  body.theme-dark .kpi-card { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24); }
+  html.theme-hc, body.theme-hc {
+    --bg: #000000;
+    --card: #0A0F1A;
+    --card-alt: #111827;
+    --rail-bg: #05080F;
+    --text: #FFFFFF;
+    --muted: #CBD5E1;
+    --heading: #93C5FD;
+    --border: #94A3B8;
+    --inp-bg: #000000;
+    --inp-bd: #E2E8F0;
+    --outline-bd: #60A5FA;
+    --outline-fg: #93C5FD;
+  }
+  html.theme-dark .rail-btn, body.theme-dark .rail-btn { color: #CBD5E1; }
+  html.theme-dark .rail-btn:hover, body.theme-dark .rail-btn:hover { background: #1E293B; color: #FFFFFF; }
+  html.theme-dark .rail-btn.active, body.theme-dark .rail-btn.active { background: var(--rail-act-bg); color: var(--rail-act-fg); box-shadow: inset 4px 0 0 var(--orange); }
+  html.theme-dark .list-row:hover, body.theme-dark .list-row:hover { border-color: #475569; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+  html.theme-dark .kpi-card, body.theme-dark .kpi-card { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { max-width: 100%; overflow-x: hidden; }
   body {
     margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
     background: var(--bg); color: var(--text); min-height: 100vh;
@@ -422,10 +450,31 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   .modal-bg.open { display: flex; }
   .modal-box {
     background: var(--card); color: var(--text); border: 1px solid var(--border);
-    border-radius: 16px; width: 100%; max-width: 620px; max-height: 92vh;
+    border-radius: 16px; width: 100%; max-width: min(640px, 95vw); max-height: 92vh;
     overflow-y: auto; padding: 20px; box-shadow: 0 18px 40px rgba(0,0,0,0.32);
   }
-  .modal-box.wide { max-width: 860px; background: var(--card-alt); }
+  .modal-box.wide { max-width: min(860px, 96vw); background: var(--card-alt); }
+  .top-select {
+    height: 36px; width: auto; min-width: 72px; padding: 0 8px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.24); background: rgba(255,255,255,0.14);
+    color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .top-select option { color: #1E293B; background: #FFFFFF; }
+  .sync-ok { background: rgba(47, 133, 90, 0.32) !important; border-color: rgba(134, 239, 172, 0.45) !important; }
+  .sync-busy { background: rgba(237, 137, 54, 0.36) !important; border-color: rgba(251, 211, 141, 0.55) !important; }
+  .sync-offline { background: rgba(229, 62, 62, 0.42) !important; border-color: rgba(254, 202, 202, 0.65) !important; }
+  #floating-cart-pill {
+    position: fixed; bottom: 22px; right: 22px; z-index: 140;
+    display: none; align-items: center; gap: 10px;
+    background: var(--orange); color: #fff; border: none; border-radius: 999px;
+    padding: 12px 20px; font-size: 14px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 10px 26px rgba(221, 107, 32, 0.42);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  #floating-cart-pill:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(221, 107, 32, 0.52); }
+  @media (max-width: 820px) {
+    #floating-cart-pill { bottom: 74px; right: 12px; padding: 10px 16px; font-size: 13px; }
+  }
 
   /* PRINT SHEET (EXACT ANDROID / PDF LAYOUT) */
   .print-sheet {
@@ -473,12 +522,14 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   .toggle-switch input:checked + .slider:before { transform: translateX(20px); }
 
   @media print {
-    .topbar, .side-rail, .bottom-bar, .main-content, .no-print { display: none !important; }
+    html, body { zoom: 1 !important; overflow: visible !important; background: #fff !important; }
+    .topbar, .side-rail, .bottom-bar, .main-content, .no-print, #floating-cart-pill { display: none !important; }
     .modal-bg { position: static; background: none; padding: 0; display: block !important; }
-    .modal-box { max-height: none; overflow: visible; box-shadow: none; padding: 0; background: #fff; max-width: 100%; }
+    .modal-box { max-height: none; overflow: visible; box-shadow: none; padding: 0; background: #fff; max-width: 100%; border: none; }
     .print-sheet { box-shadow: none; padding: 6px; }
   }
 </style>
+<style id="dynamic-page-style"></style>
 </head>
 <body>
 
@@ -522,10 +573,20 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </div>
   <div class="topbar-right">
-    <button class="user-pill" id="top-user-pill" title="Account & Users" onclick="switchSection('users')">👤 saiinfotech</button>
-    <button class="icon-btn" id="sync-btn" title="Sync Now" onclick="syncAll(true)">● Cloud Synced</button>
-    <button class="icon-btn" title="Barcode / Product Search (F3)" onclick="openBarcodeLookup()">⌘ Scan (F3)</button>
-    <button class="icon-btn" title="Settings" onclick="switchSection('settings')">⚙ Settings</button>
+    <button class="user-pill" id="top-user-pill" title="Account &amp; Users" onclick="switchSection('users')">👤 saiinfotech</button>
+    <select class="top-select" id="top-zoom-sel" title="UI Scale / Zoom (Ctrl+ / Ctrl-)" onchange="setAppZoom(this.value)">
+      <option value="80">80%</option>
+      <option value="90">90%</option>
+      <option value="100" selected>100%</option>
+      <option value="110">110%</option>
+      <option value="125">125%</option>
+      <option value="150">150%</option>
+    </select>
+    <button class="icon-btn" id="top-theme-btn" title="Switch Theme (System / Light / Dark / High Contrast)" onclick="cycleAppTheme()">◐</button>
+    <button class="icon-btn sync-ok" id="sync-btn" title="Sync Now" onclick="syncAll(true)">● Cloud Synced</button>
+    <button class="icon-btn" title="Barcode / QR Scanner (F3)" onclick="openBarcodeLookup()">⌘ Scan (F3)</button>
+    <button class="icon-btn" title="Download Desktop .exe &amp; Android .apk" onclick="openDownloadsModal()">⬇ Apps</button>
+    <button class="icon-btn" title="Settings" onclick="switchSection('settings')">⚙</button>
   </div>
 </header>
 
@@ -624,8 +685,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section id="sec-bills" class="section-page">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <div class="seg-bar" style="margin-bottom:0;">
-          <button class="seg-chip active" id="chip-sub-bills" onclick="switchBillsSub('invoices')">Bills</button>
+          <button class="seg-chip active" id="chip-sub-bills" onclick="switchBillsSub('invoices')">Tax Invoice / Bills</button>
           <button class="seg-chip" id="chip-sub-quotes" onclick="switchBillsSub('quotations')">Quotations</button>
+          <button class="seg-chip" id="chip-sub-inv" onclick="switchSection('products')">Inventory</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-blue" id="bills-cart-btn" onclick="openCartModal()">🛒 Cart (0)</button>
@@ -740,9 +802,15 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
               <h3 class="section-title">Summary &amp; Payment</h3>
               <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px;color:var(--muted);"><span>Items / Qty</span><strong id="df-items-count">0 items (0 qty)</strong></div>
               <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px;"><span>Sub Total</span><strong id="df-sub">₹ 0.00</strong></div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;">
-                <span>Bill Discount (₹)</span>
-                <input id="df-disc-amt" type="number" step="any" value="0" style="width:110px;text-align:right;padding:5px 8px;" oninput="recalcDoc()">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;gap:8px;">
+                <span>Bill Discount</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <select id="df-disc-type" style="width:68px;padding:5px 6px;font-size:12px;" onchange="recalcDoc()">
+                    <option value="flat">₹</option>
+                    <option value="pct">%</option>
+                  </select>
+                  <input id="df-disc-amt" type="number" step="any" value="0" style="width:96px;text-align:right;padding:5px 8px;" oninput="recalcDoc()">
+                </div>
               </div>
               <div id="df-tax-summary-rows"></div>
               <div style="border-top:2px solid var(--border);padding-top:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
@@ -763,9 +831,19 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <div style="margin-top:10px;">
                   <label class="field-lbl">Amount Paid (₹)</label>
                   <div style="display:flex;gap:6px;">
-                    <input id="df-paid" type="number" step="any" value="0">
+                    <input id="df-paid" type="number" step="any" value="0" oninput="recalcChangeReturn()">
                     <button type="button" class="btn btn-soft btn-sm" onclick="setPaidFull()">Full Paid</button>
                     <button type="button" class="btn btn-red-soft btn-sm" onclick="setPaidZero()">Unpaid</button>
+                  </div>
+                </div>
+                <div id="df-cash-change-wrap" style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+                  <div style="flex:1;">
+                    <label class="field-lbl">Cash Tendered (₹)</label>
+                    <input id="df-tendered" type="number" step="any" placeholder="Received cash..." oninput="recalcChangeReturn()">
+                  </div>
+                  <div style="flex:1;">
+                    <label class="field-lbl">Change Due</label>
+                    <div id="df-change-lbl" style="font-size:15px;font-weight:800;color:var(--green);padding:8px 0;">₹ 0.00</div>
                   </div>
                 </div>
               </div>
@@ -970,21 +1048,44 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- APP SETTINGS (THEME, ZOOM, COPYRIGHT) -->
+      <!-- APP SETTINGS (THEME, ZOOM, RELEASES, COPYRIGHT) -->
       <div class="card">
-        <h3 class="section-title">App Settings</h3>
+        <h3 class="section-title">App Settings, Zoom &amp; Downloads</h3>
         <div class="grid-2">
           <div>
-            <label class="field-lbl">Theme</label>
+            <label class="field-lbl">Theme Mode</label>
             <div class="chip-row" id="app-theme-chips">
               <button type="button" class="choice-chip" data-th="SYSTEM" onclick="setAppTheme('SYSTEM')">SYSTEM</button>
               <button type="button" class="choice-chip" data-th="LIGHT" onclick="setAppTheme('LIGHT')">LIGHT</button>
               <button type="button" class="choice-chip" data-th="DARK" onclick="setAppTheme('DARK')">DARK</button>
+              <button type="button" class="choice-chip" data-th="HIGH_CONTRAST" onclick="setAppTheme('HIGH_CONTRAST')">HIGH CONTRAST</button>
             </div>
           </div>
           <div>
             <label class="field-lbl">UI Zoom Level: <span id="app-zoom-lbl">100%</span></label>
             <input type="range" id="app-zoom-slider" min="80" max="150" step="10" value="100" oninput="setAppZoom(this.value)" style="padding:4px 0;border:none;background:transparent;">
+            <div class="chip-row" id="app-zoom-presets">
+              <button type="button" class="choice-chip" onclick="setAppZoom(80)">80%</button>
+              <button type="button" class="choice-chip" onclick="setAppZoom(90)">90%</button>
+              <button type="button" class="choice-chip" onclick="setAppZoom(100)">100%</button>
+              <button type="button" class="choice-chip" onclick="setAppZoom(110)">110%</button>
+              <button type="button" class="choice-chip" onclick="setAppZoom(125)">125%</button>
+              <button type="button" class="choice-chip" onclick="setAppZoom(150)">150%</button>
+            </div>
+          </div>
+        </div>
+        <div class="sub-panel" style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-weight:800;color:var(--heading);font-size:13.5px;">🚀 Native App Installers &amp; Updates (Web v1.0.0)</div>
+              <div style="font-size:12px;color:var(--muted);">Download the Windows Desktop Setup (.exe) or Android App (.apk) from GitHub Releases</div>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openDownloadsModal()">Open Release Hub</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-exe/releases/latest" target="_blank" rel="noopener">💻 Windows Setup (.exe)</a>
+            <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/saiinfotech-billing-apk/releases/latest" target="_blank" rel="noopener">📱 Android App (.apk)</a>
+            <a class="btn btn-outline btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server" target="_blank" rel="noopener">☁ Cloud Server Repo</a>
           </div>
         </div>
         <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;text-align:center;">
@@ -1017,15 +1118,20 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="choice-chip" onclick="setPrintSize('58MM', this)">58MM</button>
         <button class="choice-chip" onclick="setPrintSize('50MM', this)">50MM</button>
       </div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-soft btn-sm" onclick="shareWhatsAppDoc()">💬 WhatsApp</button>
         <button class="btn btn-soft btn-sm" onclick="shareCurrentDoc()">📤 Share</button>
+        <button class="btn btn-blue btn-sm" onclick="downloadPdfCurrentDoc()">⬇ Download PDF</button>
         <button class="btn btn-orange btn-sm" onclick="window.print()">🖨 Print / PDF</button>
-        <button class="btn btn-blue btn-sm" onclick="closeModal('print-modal')">Close</button>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('print-modal')">Close</button>
       </div>
     </div>
     <div id="print-sheet-host"></div>
   </div>
 </div>
+
+<!-- FLOATING VIEW CART BAR -->
+<button id="floating-cart-pill" class="no-print" onclick="openCartModal()">🛒 View Cart (0)</button>
 
 <!-- PICKER / FORM MODALS -->
 <div class="modal-bg" id="picker-modal"><div class="modal-box" id="picker-body"></div></div>
@@ -1061,8 +1167,15 @@ let PROD_CAT_FILTER = "All";
 let PROD_LOW_ONLY = false;
 let CART_ITEMS = [];
 try { CART_ITEMS = JSON.parse(localStorage.getItem("sai_active_cart_v1") || "[]"); if (!Array.isArray(CART_ITEMS)) CART_ITEMS = []; } catch (e) { CART_ITEMS = []; }
+let CART_IS_GST = true;
+let CART_PAY_MODE = "Cash";
+let CART_DISC_TYPE = "flat";
+let CART_DISC_VAL = 0;
+let OFFLINE_QUEUE = [];
+try { OFFLINE_QUEUE = JSON.parse(localStorage.getItem("sai_offline_queue_v1") || "[]"); if (!Array.isArray(OFFLINE_QUEUE)) OFFLINE_QUEUE = []; } catch (e) { OFFLINE_QUEUE = []; }
 let _camStream = null;
 let _camTimer = null;
+let _html5Qr = null;
 
 // --- SPELLING AUTOCORRECTOR (1:1 PORT) ---
 const WORD_FIX = {
@@ -1122,6 +1235,100 @@ function autocorrectJs(text) {
     }
     return tok;
   }).join(" ");
+}
+function levenshteinJs(a, b) {
+  a = String(a || "").toLowerCase(); b = String(b || "").toLowerCase();
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let dp = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const next = [i];
+    for (let j = 1; j <= n; j++) {
+      next[j] = Math.min(dp[j] + 1, next[j - 1] + 1, dp[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    dp = next;
+  }
+  return dp[n];
+}
+function numericSignatureJs(s) {
+  return (String(s || "").toLowerCase().match(/\d+[a-z]*/g) || []).join("|");
+}
+function findBestInventoryMatchJs(query, candidates, maxRatio = 0.30) {
+  const qNorm = autocorrectJs(query).toLowerCase();
+  if (!qNorm) return null;
+  const qNum = numericSignatureJs(qNorm);
+  let best = null, bestScore = 999;
+  for (const cand of candidates || []) {
+    const cNorm = String(cand || "").toLowerCase().trim();
+    if (!cNorm) continue;
+    if (cNorm === qNorm) return cand;
+    if (qNum && numericSignatureJs(cNorm) !== qNum) continue;
+    const maxLen = Math.max(qNorm.length, cNorm.length);
+    if (!maxLen) continue;
+    const ratio = levenshteinJs(qNorm, cNorm) / maxLen;
+    if (ratio <= maxRatio && ratio < bestScore) { bestScore = ratio; best = cand; }
+  }
+  return best;
+}
+function playScanBeep(ok = true) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!window._saiAudioCtx) window._saiAudioCtx = new AC();
+    const ctx = window._saiAudioCtx;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = ok ? "sine" : "triangle";
+    osc.frequency.value = ok ? 920 : 240;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (ok ? 0.075 : 0.14));
+  } catch (e) {}
+}
+function saveOfflineQueue() {
+  try { localStorage.setItem("sai_offline_queue_v1", JSON.stringify(OFFLINE_QUEUE)); } catch (e) {}
+  updateSyncIndicator();
+}
+function enqueueOfflineOp(path, method, body) {
+  OFFLINE_QUEUE.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 6), path, method, body, ts: new Date().toISOString() });
+  saveOfflineQueue();
+}
+function updateSyncIndicator(state) {
+  const btn = document.getElementById("sync-btn");
+  if (!btn) return;
+  const qCnt = OFFLINE_QUEUE.length;
+  btn.classList.remove("sync-ok", "sync-busy", "sync-offline");
+  if (state === "syncing") {
+    btn.classList.add("sync-busy");
+    btn.textContent = "⟳ Syncing...";
+  } else if (state === "offline" || qCnt > 0 || !navigator.onLine) {
+    btn.classList.add("sync-offline");
+    btn.textContent = qCnt > 0 ? `⚠ Offline (${qCnt} queued)` : "⚠ Offline";
+  } else {
+    btn.classList.add("sync-ok");
+    btn.textContent = "● Online / Synced";
+  }
+}
+async function flushOfflineQueue() {
+  if (!OFFLINE_QUEUE.length || !getAuthToken() || !navigator.onLine) return 0;
+  let flushed = 0;
+  const remaining = [];
+  for (let i = 0; i < OFFLINE_QUEUE.length; i++) {
+    const op = OFFLINE_QUEUE[i];
+    try {
+      await api(op.path, { method: op.method || "POST", body: JSON.stringify(op.body) });
+      flushed++;
+    } catch (e) {
+      remaining.push(op);
+      for (let j = i + 1; j < OFFLINE_QUEUE.length; j++) remaining.push(OFFLINE_QUEUE[j]);
+      break;
+    }
+  }
+  OFFLINE_QUEUE = remaining;
+  saveOfflineQueue();
+  return flushed;
 }
 
 // --- AUTH & API ---
@@ -1401,9 +1608,14 @@ async function openDocForm(mode) {
   const cs = document.getElementById("df-cart-suggest");
   if (cs) cs.innerHTML = "";
   document.getElementById("df-disc-amt").value = "0";
+  const dt = document.getElementById("df-disc-type");
+  if (dt) dt.value = "flat";
+  const td = document.getElementById("df-tendered");
+  if (td) td.value = "";
   DOC_ITEMS = [];
   setDocBillType(true);
   setDocTaxMode("Intra-state (CGST + SGST)");
+  setDocPayMode("Cash");
   try {
     const ep = mode === "quotation" ? "/api/quotations/next-number" : "/api/invoices/next-number";
     const d = await api(ep);
@@ -1438,10 +1650,23 @@ function setDocTaxMode(mode) {
 }
 function setDocPayMode(mode, btn) {
   DOC_PAY_MODE = mode;
-  document.querySelectorAll("#df-pay-chips .choice-chip").forEach(b => b.className = "choice-chip");
-  btn.className = "choice-chip sel-orange";
+  document.querySelectorAll("#df-pay-chips .choice-chip").forEach(b => {
+    const act = btn ? (b === btn) : (b.textContent.trim() === mode);
+    b.className = "choice-chip" + (act ? " sel-orange" : "");
+  });
+  const cc = document.getElementById("df-cash-change-wrap");
+  if (cc) cc.style.display = mode === "Cash" ? "flex" : "none";
   if (mode === "Credit") document.getElementById("df-paid").value = "0";
   else setPaidFull();
+  recalcChangeReturn();
+}
+function recalcChangeReturn() {
+  const paid = parseFloat(document.getElementById("df-paid")?.value || "0") || 0;
+  const tend = parseFloat(document.getElementById("df-tendered")?.value || "0") || 0;
+  const chEl = document.getElementById("df-change-lbl");
+  if (!chEl) return;
+  const ch = tend > 0 ? Math.max(0, tend - paid) : 0;
+  chEl.textContent = money(ch);
 }
 function setValidityDays(days, btn) {
   DOC_VALIDITY_DAYS = days;
@@ -1544,13 +1769,14 @@ function onCartSearchInput() {
   if (!box) return;
   if (qRaw.length < 2) { box.innerHTML = ""; return; }
   const q = qRaw.toLowerCase();
-  const matches = ALL_PRODUCTS.filter(p =>
-    String(p.name || "").toLowerCase().includes(q) ||
-    String(p.barcode || "").toLowerCase().includes(q) ||
-    String(p.hsn_code || "").toLowerCase().includes(q)
-  ).slice(0, 5);
+  const fixedQ = autocorrectJs(qRaw).toLowerCase();
+  const bestFuzzy = findBestInventoryMatchJs(qRaw, ALL_PRODUCTS.map(p => p.name));
+  const matches = ALL_PRODUCTS.filter(p => {
+    const nm = String(p.name || "").toLowerCase();
+    return nm.includes(q) || nm.includes(fixedQ) || String(p.barcode || "").toLowerCase().includes(q) || String(p.hsn_code || "").toLowerCase().includes(q) || String(p.id) === q || (bestFuzzy && p.name === bestFuzzy);
+  }).slice(0, 6);
   let html = matches.map(p => `<button type="button" class="suggest-item" onclick='pickCartQuickProduct(${JSON.stringify(p)})'>
-    <span>+ ${esc(p.name)}</span>
+    <span>+ ${esc(p.name)}${p.barcode ? ' (' + esc(p.barcode) + ')' : ''}</span>
     <span>${money(p.last_rate)} • Stock: ${p.stock_qty}</span>
   </button>`).join("");
   const fixed = autocorrectJs(qRaw);
@@ -1567,23 +1793,27 @@ function onCartSearchEnter() {
   const qRaw = (inp?.value || "").trim();
   if (!qRaw) return;
   const q = qRaw.toLowerCase();
-  let exact = ALL_PRODUCTS.find(p => String(p.barcode || "").trim().toLowerCase() === q || String(p.name || "").toLowerCase() === q);
+  let exact = ALL_PRODUCTS.find(p => String(p.barcode || "").trim().toLowerCase() === q || String(p.id) === q || String(p.name || "").toLowerCase() === q);
   if (!exact) {
     const fixed = autocorrectJs(qRaw).toLowerCase();
     exact = ALL_PRODUCTS.find(p => String(p.name || "").toLowerCase() === fixed);
   }
   if (!exact) {
+    const best = findBestInventoryMatchJs(qRaw, ALL_PRODUCTS.map(p => p.name));
+    if (best) exact = ALL_PRODUCTS.find(p => p.name === best);
+  }
+  if (!exact) {
     const subs = ALL_PRODUCTS.filter(p => String(p.name || "").toLowerCase().includes(q));
     if (subs.length === 1) exact = subs[0];
   }
-  if (exact) pickCartQuickProduct(exact);
+  if (exact) { playScanBeep(true); pickCartQuickProduct(exact); }
   else openCustomItemModal(autocorrectJs(qRaw));
 }
 function pickCartQuickProduct(p) {
   const rawGst = Number(p.gst_rate ?? 18);
   addOrIncrementCartItem({
     description: p.name, hsn: p.hsn_code || "", qty: 1,
-    rate: Number(p.last_rate || 0), discount: 0,
+    rate: Number(p.last_rate || 0), discount: 0, discount_mode: "flat", discount_val: 0,
     gst_rate: DOC_IS_GST ? rawGst : 0, base_gst_rate: rawGst,
     stock_qty: Number(p.stock_qty ?? 0)
   });
@@ -1592,12 +1822,30 @@ function pickCartQuickProduct(p) {
   const box = document.getElementById("df-cart-suggest");
   if (box) box.innerHTML = "";
 }
+function computeItemDiscountAmt(it) {
+  const gross = Math.max(0, Number(it.qty || 0) * Number(it.rate || 0));
+  if (it.discount_mode === "pct") {
+    const pct = Math.max(0, Math.min(100, Number(it.discount_val ?? 0)));
+    return Math.round((gross * pct / 100) * 100) / 100;
+  }
+  return Math.max(0, Number(it.discount_val ?? it.discount ?? 0));
+}
 function updateCartItemField(idx, key, val) {
-  const num = Math.max(0, parseFloat(val) || 0);
   const it = DOC_ITEMS[idx];
   if (!it) return;
-  it[key] = num;
-  if (key === "gst_rate" && DOC_IS_GST) it.base_gst_rate = num;
+  if (key === "discount_mode") {
+    it.discount_mode = val === "pct" ? "pct" : "flat";
+  } else {
+    const num = Math.max(0, parseFloat(val) || 0);
+    if (key === "discount_val") {
+      it.discount_val = num;
+    } else {
+      it[key] = num;
+      if (key === "discount") { it.discount_mode = "flat"; it.discount_val = num; }
+    }
+    if (key === "gst_rate" && DOC_IS_GST) it.base_gst_rate = num;
+  }
+  it.discount = computeItemDiscountAmt(it);
   const amt = Math.max(0, (Number(it.qty || 0) * Number(it.rate || 0)) - Number(it.discount || 0));
   const amtEl = document.getElementById("df-item-amt-" + idx);
   if (amtEl) amtEl.textContent = money(amt);
@@ -1619,10 +1867,13 @@ function renderDocItems() {
     return;
   }
   wrap.innerHTML = DOC_ITEMS.map((it, idx) => {
+    it.discount = computeItemDiscountAmt(it);
     const amt = Math.max(0, (it.qty * it.rate) - (it.discount || 0));
     const meta = [it.hsn ? ("HSN: " + it.hsn) : "", DOC_IS_GST ? ("GST " + (it.gst_rate || 0) + "%") : ""].filter(Boolean).join(" • ");
     const hasStk = it.stock_qty !== null && it.stock_qty !== undefined && DOC_MODE === "invoice";
     const over = hasStk && Number(it.qty || 0) > Number(it.stock_qty);
+    const dMode = it.discount_mode || "flat";
+    const dVal = it.discount_val !== undefined ? it.discount_val : (it.discount || 0);
     return `<div class="item-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <div>
@@ -1641,15 +1892,21 @@ function renderDocItems() {
           <input type="number" step="any" value="${it.qty}" oninput="updateCartItemField(${idx},'qty',this.value)">
           <button type="button" onclick="stepItemQty(${idx},1)">+</button>
         </div>
-        <div style="flex:1;min-width:90px;">
+        <div style="flex:1;min-width:86px;">
           <label class="field-lbl">Rate (₹)</label>
           <input type="number" step="any" value="${it.rate}" oninput="updateCartItemField(${idx},'rate',this.value)">
         </div>
-        <div style="width:88px;">
-          <label class="field-lbl">Disc (₹)</label>
-          <input type="number" step="any" value="${it.discount||0}" oninput="updateCartItemField(${idx},'discount',this.value)">
+        <div style="width:128px;">
+          <label class="field-lbl">Item Disc</label>
+          <div style="display:flex;gap:4px;">
+            <select style="width:52px;padding:8px 4px;font-size:12px;" onchange="updateCartItemField(${idx},'discount_mode',this.value)">
+              <option value="flat" ${dMode==='flat'?'selected':''}>₹</option>
+              <option value="pct" ${dMode==='pct'?'selected':''}>%</option>
+            </select>
+            <input type="number" step="any" value="${dVal}" oninput="updateCartItemField(${idx},'discount_val',this.value)">
+          </div>
         </div>
-        ${DOC_IS_GST ? `<div style="width:74px;">
+        ${DOC_IS_GST ? `<div style="width:68px;">
           <label class="field-lbl">GST %</label>
           <input type="number" step="any" value="${it.gst_rate||0}" oninput="updateCartItemField(${idx},'gst_rate',this.value)">
         </div>` : ""}
@@ -1660,8 +1917,15 @@ function renderDocItems() {
 function stepItemQty(idx, delta) {
   const cur = parseFloat(DOC_ITEMS[idx].qty) || 0;
   DOC_ITEMS[idx].qty = Number(Math.max(1, cur + delta).toFixed(3));
+  DOC_ITEMS[idx].discount = computeItemDiscountAmt(DOC_ITEMS[idx]);
   renderDocItems();
   recalcDoc();
+}
+function getBillDiscountAmount(sub) {
+  const raw = Math.max(0, parseFloat(document.getElementById("df-disc-amt")?.value || "0") || 0);
+  const dtype = document.getElementById("df-disc-type")?.value || "flat";
+  if (dtype === "pct") return Math.round((sub * Math.min(100, raw) / 100) * 100) / 100;
+  return raw;
 }
 function recalcDoc() {
   const totalQty = Number(DOC_ITEMS.reduce((s, it) => s + Number(it.qty || 0), 0).toFixed(3));
@@ -1669,12 +1933,12 @@ function recalcDoc() {
   if (badge) badge.textContent = `${DOC_ITEMS.length} item${DOC_ITEMS.length===1?'':'s'} • ${totalQty} qty`;
   const ic = document.getElementById("df-items-count");
   if (ic) ic.textContent = `${DOC_ITEMS.length} item${DOC_ITEMS.length===1?'':'s'} (${totalQty} qty)`;
-  const sub = DOC_ITEMS.reduce((s, it) => s + Math.max(0, it.qty * it.rate - (it.discount || 0)), 0);
-  const disc = parseFloat(document.getElementById("df-disc-amt").value) || 0;
+  const sub = DOC_ITEMS.reduce((s, it) => s + Math.max(0, it.qty * it.rate - computeItemDiscountAmt(it)), 0);
+  const disc = getBillDiscountAmount(sub);
   const taxable = Math.max(0, sub - disc);
   let gst = 0;
   if (DOC_IS_GST) {
-    let rawGst = DOC_ITEMS.reduce((s, it) => s + Math.max(0, it.qty * it.rate - (it.discount || 0)) * ((it.gst_rate || 0) / 100), 0);
+    let rawGst = DOC_ITEMS.reduce((s, it) => s + Math.max(0, it.qty * it.rate - computeItemDiscountAmt(it)) * ((it.gst_rate || 0) / 100), 0);
     if (sub > 0 && disc > 0) rawGst *= (taxable / sub);
     gst = rawGst;
   }
@@ -1698,22 +1962,27 @@ function recalcDoc() {
   if (DOC_MODE === "invoice" && DOC_PAY_MODE !== "Credit") {
     document.getElementById("df-paid").value = grand.toFixed(2);
   }
+  recalcChangeReturn();
 }
 
 async function saveDocForm(andPrint) {
   const name = autocorrectJs(document.getElementById("df-name").value);
   if (!name) { toast("Enter customer name"); return; }
   if (!DOC_ITEMS.length) { toast("Add at least one item"); return; }
-  const discAmt = parseFloat(document.getElementById("df-disc-amt").value) || 0;
-  const items = DOC_ITEMS.map(it => ({
-    description: autocorrectJs(it.description),
-    hsn: it.hsn || "",
-    qty: Number(it.qty || 0),
-    rate: Number(it.rate || 0),
-    discount: Number(it.discount || 0),
-    gst_rate: DOC_IS_GST ? Number(it.gst_rate || 0) : 0,
-    amount: Math.round(Math.max(0, it.qty * it.rate - (it.discount || 0)) * 100) / 100
-  }));
+  const sub = DOC_ITEMS.reduce((s, it) => s + Math.max(0, it.qty * it.rate - computeItemDiscountAmt(it)), 0);
+  const discAmt = getBillDiscountAmount(sub);
+  const items = DOC_ITEMS.map(it => {
+    const dAmt = computeItemDiscountAmt(it);
+    return {
+      description: autocorrectJs(it.description),
+      hsn: it.hsn || "",
+      qty: Number(it.qty || 0),
+      rate: Number(it.rate || 0),
+      discount: dAmt,
+      gst_rate: DOC_IS_GST ? Number(it.gst_rate || 0) : 0,
+      amount: Math.round(Math.max(0, it.qty * it.rate - dAmt) * 100) / 100
+    };
+  });
   const body = {
     customer: name,
     customer_phone: document.getElementById("df-phone").value.trim(),
@@ -1725,30 +1994,45 @@ async function saveDocForm(andPrint) {
     discount_amount: discAmt,
     items: items
   };
+  const endpoint = DOC_MODE === "invoice" ? "/api/invoices" : "/api/quotations";
+  if (DOC_MODE === "invoice") {
+    body.invoice_no = document.getElementById("df-no").value.trim();
+    body.invoice_date = document.getElementById("df-date").value.trim() || todayDMY();
+    body.payment_mode = DOC_PAY_MODE;
+    body.paid_amount = parseFloat(document.getElementById("df-paid").value) || 0;
+    body.notes = document.getElementById("df-notes").value.trim();
+  } else {
+    body.quotation_no = document.getElementById("df-no").value.trim();
+    body.quotation_date = document.getElementById("df-date").value.trim() || todayDMY();
+    body.validity_days = DOC_VALIDITY_DAYS;
+    body.terms = document.getElementById("df-notes").value.trim();
+  }
   try {
+    const res = await api(endpoint, { method: "POST", body: JSON.stringify(body) });
     if (DOC_MODE === "invoice") {
-      body.invoice_no = document.getElementById("df-no").value.trim();
-      body.invoice_date = document.getElementById("df-date").value.trim() || todayDMY();
-      body.payment_mode = DOC_PAY_MODE;
-      body.paid_amount = parseFloat(document.getElementById("df-paid").value) || 0;
-      body.notes = document.getElementById("df-notes").value.trim();
-      const res = await api("/api/invoices", { method: "POST", body: JSON.stringify(body) });
       toast("✓ Saved " + res.invoice.invoice_no);
       await loadDocs();
       closeDocForm();
       if (andPrint) showPrintModal("invoice", res.invoice);
     } else {
-      body.quotation_no = document.getElementById("df-no").value.trim();
-      body.quotation_date = document.getElementById("df-date").value.trim() || todayDMY();
-      body.validity_days = DOC_VALIDITY_DAYS;
-      body.terms = document.getElementById("df-notes").value.trim();
-      const res = await api("/api/quotations", { method: "POST", body: JSON.stringify(body) });
       toast("✓ Saved " + res.quotation.quotation_no);
       await loadDocs();
       closeDocForm();
       if (andPrint) showPrintModal("quotation", res.quotation);
     }
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    if (!navigator.onLine || /failed to fetch|network|timeout/i.test(String(e.message))) {
+      enqueueOfflineOp(endpoint, "POST", body);
+      toast("⚠ Offline — Bill queued for automatic cloud sync");
+      closeDocForm();
+      if (andPrint) {
+        const localDoc = Object.assign({ subtotal: sub, gst: 0, total: Math.max(0, sub - discAmt), status: "QUEUED" }, body);
+        showPrintModal(DOC_MODE, localDoc);
+      }
+    } else {
+      toast(e.message);
+    }
+  }
 }
 
 async function cancelInvoice(invNo) {
@@ -1801,7 +2085,12 @@ async function openProductPicker() {
 function renderProdPickerList() {
   const qRaw = document.getElementById("pp-q").value.trim();
   const q = qRaw.toLowerCase();
-  const list = ALL_PRODUCTS.filter(p => !q || String(p.name).toLowerCase().includes(q) || String(p.barcode||"").toLowerCase().includes(q));
+  const bestFuzzy = qRaw.length >= 2 ? findBestInventoryMatchJs(qRaw, ALL_PRODUCTS.map(p => p.name)) : null;
+  const qRawFixed = autocorrectJs(qRaw).toLowerCase();
+  const list = ALL_PRODUCTS.filter(p => {
+    const pName = String(p.name || "").toLowerCase();
+    return !q || pName.includes(q) || pName.includes(qRawFixed) || String(p.barcode||"").toLowerCase().includes(q) || String(p.id) === q || (bestFuzzy && p.name === bestFuzzy);
+  });
   let html = list.map(p => `<div class="list-row" style="margin-bottom:6px;">
     <div>
       <div style="font-weight:800;color:var(--heading);">${esc(p.name)}</div>
@@ -1912,11 +2201,21 @@ function showPrintModal(kind, doc) {
   renderPrintSheet();
   openModal("print-modal");
 }
+function applyPrintPageStyle(sz) {
+  const el = document.getElementById("dynamic-page-style");
+  if (!el) return;
+  const pageSize = sz === "80MM" ? "80mm auto" : (sz === "58MM" ? "58mm auto" : (sz === "50MM" ? "50mm auto" : (sz === "A5" ? "A5 portrait" : "A4 portrait")));
+  const margin = ["80MM","58MM","50MM"].includes(sz) ? "2mm" : "8mm";
+  el.textContent = `@media print { @page { size: ${pageSize}; margin: ${margin}; } }`;
+}
 function setPrintSize(sz, btn) {
   PRINT_SIZE = sz;
   localStorage.setItem("sai_print_size", sz);
-  btn.parentElement.querySelectorAll(".choice-chip").forEach(b => b.className = "choice-chip");
-  btn.className = "choice-chip sel-blue";
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll(".choice-chip").forEach(b => b.className = "choice-chip");
+    btn.className = "choice-chip sel-blue";
+  }
+  applyPrintPageStyle(sz);
   renderPrintSheet();
 }
 function renderPrintSheet() {
@@ -2060,13 +2359,44 @@ function renderPrintSheet() {
     </div>
   </div>`;
 }
+function formatDocShareText(d) {
+  const no = d.invoice_no || d.quotation_no || "BILL";
+  const lines = (d.items || []).map((it, idx) =>
+    `${idx + 1}. ${it.description} (${it.qty} x ${Number(it.rate||0).toFixed(2)}) = ${money(it.amount != null ? it.amount : it.qty * it.rate)}`
+  );
+  const gstVal = Number(d.gst || 0);
+  const upiTxt = (COMPANY.upi_enabled && COMPANY.upi_id) ? `\nPay via UPI: ${COMPANY.upi_id} (${COMPANY.upi_name || COMPANY.business_name})` : "";
+  return `*${COMPANY.business_name || 'SAI INFOTECH'}*\nDoc: ${no} | Date: ${d.invoice_date || d.quotation_date}\nCustomer: ${d.customer}${d.customer_phone ? ' (' + d.customer_phone + ')' : ''}\n\n${lines.join("\n")}\n\nSubtotal: ${money(d.subtotal)}${Number(d.discount_amount||0)>0 ? '\nDiscount: -' + money(d.discount_amount) : ''}${gstVal > 0 ? '\nGST: ' + money(gstVal) : ''}\n*Grand Total: ${money(d.total)}*${upiTxt}\nThank you for your business!`;
+}
 function shareCurrentDoc() {
   if (!CURRENT_PRINT_DOC) return;
   const d = CURRENT_PRINT_DOC.doc;
   const no = d.invoice_no || d.quotation_no;
-  const txt = `${COMPANY.business_name}\nDoc: ${no}\nDate: ${d.invoice_date||d.quotation_date}\nCustomer: ${d.customer}\nTotal: ${money(d.total)}\nThank you for your business!`;
+  const txt = formatDocShareText(d);
   if (navigator.share) navigator.share({ title: no, text: txt }).catch(()=>{});
   else { navigator.clipboard?.writeText(txt); toast("Summary copied to clipboard!"); }
+}
+function shareWhatsAppDoc() {
+  if (!CURRENT_PRINT_DOC) return;
+  const d = CURRENT_PRINT_DOC.doc;
+  const txt = formatDocShareText(d);
+  let digits = String(d.customer_phone || "").replace(/\D/g, "");
+  if (digits.length === 10) digits = "91" + digits;
+  const url = (digits.length >= 11 ? `https://wa.me/${digits}?text=` : "https://wa.me/?text=") + encodeURIComponent(txt);
+  window.open(url, "_blank", "noopener");
+}
+function downloadPdfCurrentDoc() {
+  if (!CURRENT_PRINT_DOC) return;
+  const d = CURRENT_PRINT_DOC.doc;
+  const no = d.invoice_no || d.quotation_no || "Invoice";
+  const prevTitle = document.title;
+  applyPrintPageStyle(PRINT_SIZE);
+  document.title = `${no} - ${d.customer || 'Bill'}`;
+  toast("Select 'Save as PDF' in the print dialog (" + PRINT_SIZE + ")");
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => { document.title = prevTitle; }, 600);
+  }, 120);
 }
 
 // --- PRODUCTS & INVENTORY ---
@@ -2108,12 +2438,37 @@ function renderProductsList() {
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span style="font-weight:800;color:${low?'var(--red)':'var(--green)'};">${p.stock_qty} ${esc(p.unit||'pcs')}</span>
+        <button class="btn btn-soft btn-sm" onclick='printProductLabel(${JSON.stringify(p)})'>🏷 Label</button>
         <button class="btn btn-soft btn-sm" onclick='openStockModal(${JSON.stringify(p)})'>Manage Stock</button>
         <button class="btn btn-outline btn-sm" onclick='openProductModal(${JSON.stringify(p)})'>Edit</button>
         <button class="btn btn-red-soft btn-sm" onclick='deleteProduct(${JSON.stringify(p.name)})'>🗑</button>
       </div>
     </div>`;
   }).join("");
+}
+function printProductLabel(p) {
+  const codeText = String(p.barcode || p.name || "");
+  const tok = encodeURIComponent(getAuthToken());
+  const qrUrl = `/api/qr.png?text=${encodeURIComponent(codeText)}&token=${tok}`;
+  document.getElementById("picker-body").innerHTML = `
+    <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 class="section-title" style="margin:0;">🏷 Product Barcode / QR Label</h3>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-orange btn-sm" onclick="window.print()">🖨 Print Label</button>
+        <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center;padding:10px;background:#EFF3F8;border-radius:12px;">
+      <div class="print-sheet sz-58MM" style="text-align:center;border:1px dashed #64748B;">
+        <div style="font-size:10px;font-weight:800;color:#1A365D;">${esc(COMPANY.business_name||'SAI INFOTECH')}</div>
+        <div style="font-size:13px;font-weight:800;margin:4px 0;">${esc(p.name)}</div>
+        <img src="${qrUrl}" alt="QR" style="width:112px;height:112px;image-rendering:pixelated;margin:4px auto;display:block;">
+        <div style="font-size:11px;font-family:monospace;">${esc(codeText)}</div>
+        <div style="font-size:15px;font-weight:800;margin-top:4px;">MRP / Rate: ${money(p.last_rate)}</div>
+      </div>
+    </div>
+  `;
+  openModal("picker-modal");
 }
 function openProductModal(p = null) {
   document.getElementById("picker-body").innerHTML = `
@@ -2210,14 +2565,24 @@ function saveCartStorage() {
   try { localStorage.setItem("sai_active_cart_v1", JSON.stringify(CART_ITEMS)); } catch (e) {}
   refreshCartBadges();
 }
+function getSharedCartDiscountAmt(sub) {
+  if (CART_DISC_TYPE === "pct") return Math.round((sub * Math.min(100, Math.max(0, Number(CART_DISC_VAL || 0))) / 100) * 100) / 100;
+  return Math.max(0, Number(CART_DISC_VAL || 0));
+}
 function getCartTotals() {
   const totalQty = Number(CART_ITEMS.reduce((s, it) => s + Number(it.qty || 0), 0).toFixed(3));
-  const subtotal = CART_ITEMS.reduce((s, it) => s + Math.max(0, Number(it.qty || 0) * Number(it.rate || 0) - Number(it.discount || 0)), 0);
-  const tax = CART_ITEMS.reduce((s, it) => s + Math.max(0, Number(it.qty || 0) * Number(it.rate || 0) - Number(it.discount || 0)) * (Number(it.gst_rate || 0) / 100), 0);
-  return { count: CART_ITEMS.length, totalQty, subtotal, tax, total: subtotal + tax };
+  const subtotal = CART_ITEMS.reduce((s, it) => s + Math.max(0, Number(it.qty || 0) * Number(it.rate || 0) - computeItemDiscountAmt(it)), 0);
+  const discAmt = getSharedCartDiscountAmt(subtotal);
+  const taxable = Math.max(0, subtotal - discAmt);
+  let tax = 0;
+  if (CART_IS_GST) {
+    tax = CART_ITEMS.reduce((s, it) => s + Math.max(0, Number(it.qty || 0) * Number(it.rate || 0) - computeItemDiscountAmt(it)) * (Number(it.gst_rate || 0) / 100), 0);
+    if (subtotal > 0 && discAmt > 0) tax *= (taxable / subtotal);
+  }
+  return { count: CART_ITEMS.length, totalQty, subtotal, discAmt, tax, total: taxable + tax };
 }
 function refreshCartBadges() {
-  const { count } = getCartTotals();
+  const { count, total } = getCartTotals();
   ["rail-cart-btn", "home-bottom-cart-btn", "bills-cart-btn", "df-cart-open-btn"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.textContent = `🛒 Cart (${count})`;
@@ -2226,6 +2591,11 @@ function refreshCartBadges() {
   if (vc) vc.textContent = `🛒 View Cart (${count})`;
   const bp = document.getElementById("bc-cart-pill");
   if (bp) bp.textContent = `Cart: ${count} item${count === 1 ? "" : "s"}`;
+  const fp = document.getElementById("floating-cart-pill");
+  if (fp) {
+    fp.style.display = count > 0 ? "inline-flex" : "none";
+    fp.textContent = `🛒 View Cart (${count} • ${money(total)})`;
+  }
 }
 function extractScanCandidates(rawCode) {
   const s = String(rawCode || "").trim();
@@ -2276,6 +2646,11 @@ function findLocalProductByCode(rawCode) {
   const fixed = autocorrectJs(cands[0]).toLowerCase();
   const byFix = ALL_PRODUCTS.find(p => String(p.name || "").trim().toLowerCase() === fixed);
   if (byFix) return byFix;
+  const fuzzy = findBestInventoryMatchJs(cands[0], ALL_PRODUCTS.map(p => p.name));
+  if (fuzzy) {
+    const mf = ALL_PRODUCTS.find(p => p.name === fuzzy);
+    if (mf) return mf;
+  }
   const subs = ALL_PRODUCTS.filter(p => String(p.name || "").toLowerCase().includes(ql) || String(p.barcode || "").toLowerCase().includes(ql));
   return subs.length === 1 ? subs[0] : null;
 }
@@ -2322,7 +2697,7 @@ function addProductToCart(p, qtyDelta = 1) {
     product_name: pname,
     barcode, hsn, unit,
     qty: Number(targetQty.toFixed(3)),
-    rate, discount: 0, gst_rate: gstRate, stock_qty: stockQty
+    rate, discount: 0, discount_mode: "flat", discount_val: 0, gst_rate: gstRate, stock_qty: stockQty
   };
   CART_ITEMS.push(row);
   saveCartStorage();
@@ -2344,43 +2719,85 @@ async function scanCodeToCart(rawCode, qtyDelta = 1) {
       }
     } catch (e) {}
   }
-  if (!prod) return { ok: false, warn: true, msg: `No product found for code: ${code}`, item: null };
-  return addProductToCart(prod, qtyDelta);
+  if (!prod) { playScanBeep(false); return { ok: false, warn: true, msg: `No product found for code: ${code}`, item: null }; }
+  const out = addProductToCart(prod, qtyDelta);
+  playScanBeep(!out.warn);
+  return out;
 }
 function stopCameraScan() {
   if (_camTimer) { clearInterval(_camTimer); _camTimer = null; }
   if (_camStream) { _camStream.getTracks().forEach(t => t.stop()); _camStream = null; }
+  if (_html5Qr) { try { _html5Qr.stop().then(() => _html5Qr.clear()).catch(() => {}); } catch (e) {} _html5Qr = null; }
   const wrap = document.getElementById("bc-cam-wrap");
   if (wrap) wrap.style.display = "none";
 }
 async function toggleCameraScan() {
   const wrap = document.getElementById("bc-cam-wrap");
   const vid = document.getElementById("bc-cam-video");
-  if (_camStream) { stopCameraScan(); return; }
-  if (!navigator.mediaDevices?.getUserMedia || !("BarcodeDetector" in window)) {
-    toast("Live camera QR requires HTTPS & Chromium BarcodeDetector — use USB/HID scanner input.");
+  if (_camStream || _html5Qr) { stopCameraScan(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast("Camera requires HTTPS / browser permission — use USB/HID scanner input.");
+    return;
+  }
+  if ("BarcodeDetector" in window) {
+    try {
+      _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      vid.style.display = "block";
+      vid.srcObject = _camStream;
+      wrap.style.display = "block";
+      const detector = new BarcodeDetector({ formats: ["qr_code", "ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e"] });
+      let lastCode = "", lastTs = 0;
+      _camTimer = setInterval(async () => {
+        try {
+          const codes = await detector.detect(vid);
+          if (codes?.length) {
+            const val = String(codes[0].rawValue || "").trim();
+            const now = Date.now();
+            if (val && (val !== lastCode || now - lastTs > 1800)) {
+              lastCode = val; lastTs = now;
+              document.getElementById("bc-inp").value = val;
+              await findBarcode();
+            }
+          }
+        } catch (e) {}
+      }, 350);
+      return;
+    } catch (e) { stopCameraScan(); }
+  }
+  // Fallback: load html5-qrcode dynamically only if BarcodeDetector unavailable
+  wrap.style.display = "block";
+  vid.style.display = "none";
+  if (!window.Html5Qrcode) {
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    }).catch(() => {});
+  }
+  if (!window.Html5Qrcode) {
+    toast("Camera QR library unavailable offline — use USB/HID scanner input.");
+    stopCameraScan();
     return;
   }
   try {
-    _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    vid.srcObject = _camStream;
-    wrap.style.display = "block";
-    const detector = new BarcodeDetector({ formats: ["qr_code", "ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e"] });
+    let readerHost = document.getElementById("bc-h5-reader");
+    if (!readerHost) {
+      readerHost = document.createElement("div");
+      readerHost.id = "bc-h5-reader";
+      wrap.appendChild(readerHost);
+    }
+    _html5Qr = new window.Html5Qrcode("bc-h5-reader");
     let lastCode = "", lastTs = 0;
-    _camTimer = setInterval(async () => {
-      try {
-        const codes = await detector.detect(vid);
-        if (codes?.length) {
-          const val = String(codes[0].rawValue || "").trim();
-          const now = Date.now();
-          if (val && (val !== lastCode || now - lastTs > 1800)) {
-            lastCode = val; lastTs = now;
-            document.getElementById("bc-inp").value = val;
-            await findBarcode();
-          }
-        }
-      } catch (e) {}
-    }, 350);
+    await _html5Qr.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, async (decodedText) => {
+      const val = String(decodedText || "").trim();
+      const now = Date.now();
+      if (val && (val !== lastCode || now - lastTs > 1800)) {
+        lastCode = val; lastTs = now;
+        document.getElementById("bc-inp").value = val;
+        await findBarcode();
+      }
+    }, () => {});
   } catch (e) {
     toast("Camera unavailable: " + e.message);
     stopCameraScan();
@@ -2493,57 +2910,212 @@ function clearSharedCart() {
   saveCartStorage();
   renderCartModal();
 }
+function updateSharedCartField(id, key, val) {
+  const it = CART_ITEMS.find(x => x.id === id);
+  if (!it) return;
+  if (key === "discount_mode") it.discount_mode = val === "pct" ? "pct" : "flat";
+  else {
+    const num = Math.max(0, parseFloat(val) || 0);
+    if (key === "discount_val") it.discount_val = num;
+    else it[key] = num;
+  }
+  it.discount = computeItemDiscountAmt(it);
+  saveCartStorage();
+  renderCartModal();
+}
+function recalcCartChangeReturn() {
+  const { total } = getCartTotals();
+  const tend = parseFloat(document.getElementById("cart-tendered")?.value || "0") || 0;
+  const chEl = document.getElementById("cart-change-lbl");
+  if (!chEl) return;
+  const ch = tend > 0 ? Math.max(0, tend - total) : 0;
+  chEl.textContent = "Change Due: " + money(ch);
+}
+function onCartPhoneInput() {
+  const digits = (document.getElementById("cart-cust-phone")?.value || "").replace(/\D/g, "");
+  const box = document.getElementById("cart-cust-suggest");
+  if (!box) return;
+  if (digits.length < 3) { box.innerHTML = ""; return; }
+  const matches = ALL_CUSTOMERS.filter(c => String(c.phone || "").replace(/\D/g, "").includes(digits)).slice(0, 4);
+  box.innerHTML = matches.map(c => `<button type="button" class="suggest-item" onclick='document.getElementById("cart-cust-phone").value=${JSON.stringify(c.phone||"")};document.getElementById("cart-cust-name").value=${JSON.stringify(c.name||"")};document.getElementById("cart-cust-suggest").innerHTML="";'>
+    <span>✓ ${esc(c.name)}</span><span>${esc(c.phone)}</span>
+  </button>`).join("");
+  if (digits.length >= 7) {
+    const exact = ALL_CUSTOMERS.find(c => String(c.phone || "").replace(/\D/g, "").endsWith(digits.slice(-10)));
+    if (exact && !document.getElementById("cart-cust-name").value.trim()) {
+      document.getElementById("cart-cust-name").value = exact.name || "";
+      box.innerHTML = "";
+    }
+  }
+}
 function renderCartModal() {
-  const { count, totalQty, subtotal, tax, total } = getCartTotals();
+  const { count, totalQty, subtotal, discAmt, tax, total } = getCartTotals();
   const rowsHtml = CART_ITEMS.length ? CART_ITEMS.map(it => {
+    it.discount = computeItemDiscountAmt(it);
     const lineTot = Math.max(0, Number(it.qty || 0) * Number(it.rate || 0) - Number(it.discount || 0));
+    const dMode = it.discount_mode || "flat";
+    const dVal = it.discount_val !== undefined ? it.discount_val : (it.discount || 0);
     return `<div class="item-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <div style="flex:1;min-width:160px;">
           <div style="font-weight:800;color:var(--heading);">${esc(it.product_name)}</div>
-          <div style="font-size:11.5px;color:var(--muted);">${it.barcode?'Code: '+esc(it.barcode)+' • ':''}Rate: ${money(it.rate)} • GST ${it.gst_rate}% • Stock: ${it.stock_qty} ${esc(it.unit||'pcs')}</div>
+          <div style="font-size:11.5px;color:var(--muted);">${it.barcode?'Code: '+esc(it.barcode)+' • ':''}${CART_IS_GST ? ('GST ' + it.gst_rate + '% • ') : ''}Stock: ${it.stock_qty} ${esc(it.unit||'pcs')}</div>
         </div>
+        <strong style="font-size:14px;color:var(--heading);">${money(lineTot)}</strong>
+        <button type="button" class="btn btn-red-soft btn-sm" onclick='removeSharedCartItem(${JSON.stringify(it.id)})'>🗑</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
         <div class="stepper">
           <button type="button" onclick='updateSharedCartQty(${JSON.stringify(it.id)}, ${Number(it.qty)-1})'>−</button>
           <input type="number" step="any" value="${it.qty}" onchange='updateSharedCartQty(${JSON.stringify(it.id)}, this.value)'>
           <button type="button" onclick='updateSharedCartQty(${JSON.stringify(it.id)}, ${Number(it.qty)+1})'>+</button>
         </div>
-        <strong style="min-width:86px;text-align:right;color:var(--heading);">${money(lineTot)}</strong>
-        <button type="button" class="btn btn-red-soft btn-sm" onclick='removeSharedCartItem(${JSON.stringify(it.id)})'>🗑</button>
+        <div style="width:88px;">
+          <label class="field-lbl">Rate (₹)</label>
+          <input type="number" step="any" value="${it.rate}" onchange='updateSharedCartField(${JSON.stringify(it.id)}, "rate", this.value)'>
+        </div>
+        <div style="width:124px;">
+          <label class="field-lbl">Item Disc</label>
+          <div style="display:flex;gap:4px;">
+            <select style="width:48px;padding:7px 4px;font-size:12px;" onchange='updateSharedCartField(${JSON.stringify(it.id)}, "discount_mode", this.value)'>
+              <option value="flat" ${dMode==='flat'?'selected':''}>₹</option>
+              <option value="pct" ${dMode==='pct'?'selected':''}>%</option>
+            </select>
+            <input type="number" step="any" value="${dVal}" onchange='updateSharedCartField(${JSON.stringify(it.id)}, "discount_val", this.value)'>
+          </div>
+        </div>
       </div>
     </div>`;
   }).join("") : "<div class='card' style='text-align:center;color:var(--muted);'>Cart is empty. Scan a barcode/QR code or add items to build a cart.</div>";
 
   document.getElementById("picker-body").innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;">
         <h3 class="section-title" style="margin:0;">🛒 Shopping Cart</h3>
         <span class="date-badge">${count} item${count===1?'':'s'} • ${totalQty} qty</span>
       </div>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="choice-chip ${CART_IS_GST?'sel-blue':''}" onclick="CART_IS_GST=!CART_IS_GST;renderCartModal()">${CART_IS_GST?'GST Mode':'Non-GST'}</button>
         ${CART_ITEMS.length ? `<button class="btn btn-red-soft btn-sm" onclick="clearSharedCart()">Clear Cart</button>` : ""}
         <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
       </div>
     </div>
-    <div style="max-height:340px;overflow-y:auto;">${rowsHtml}</div>
-    <div class="sub-panel" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <div style="font-size:12.5px;color:var(--muted);">Subtotal: <strong>${money(subtotal)}</strong> • Est. GST: <strong>${money(tax)}</strong></div>
+    <div style="max-height:250px;overflow-y:auto;">${rowsHtml}</div>
+    ${CART_ITEMS.length ? `
+    <div class="sub-panel" style="margin-top:10px;">
+      <div class="grid-2">
+        <div class="field-wrap" style="margin-bottom:6px;"><label class="field-lbl">Customer Phone (auto-fill)</label><input id="cart-cust-phone" placeholder="Mobile number" oninput="onCartPhoneInput()"></div>
+        <div class="field-wrap" style="margin-bottom:6px;"><label class="field-lbl">Customer Name (or Walk-in)</label><input id="cart-cust-name" placeholder="Walk-in Customer" onblur="this.value=autocorrectJs(this.value)"></div>
+      </div>
+      <div id="cart-cust-suggest" class="suggest-list" style="margin-bottom:6px;"></div>
+      <div class="grid-2" style="align-items:end;">
+        <div>
+          <label class="field-lbl">Payment Mode</label>
+          <div class="chip-row" id="cart-pay-chips" style="margin:0;">
+            ${["Cash","UPI","Card","Credit"].map(pm => `<button type="button" class="choice-chip ${CART_PAY_MODE===pm?'sel-orange':''}" onclick="CART_PAY_MODE='${pm}';renderCartModal()">${pm}</button>`).join("")}
+          </div>
+        </div>
+        <div>
+          <label class="field-lbl">Bill Discount</label>
+          <div style="display:flex;gap:4px;">
+            <select id="cart-disc-type" style="width:58px;padding:7px 4px;font-size:12px;" onchange="CART_DISC_TYPE=this.value;renderCartModal()">
+              <option value="flat" ${CART_DISC_TYPE==='flat'?'selected':''}>₹</option>
+              <option value="pct" ${CART_DISC_TYPE==='pct'?'selected':''}>%</option>
+            </select>
+            <input id="cart-disc-val" type="number" step="any" value="${CART_DISC_VAL}" onchange="CART_DISC_VAL=parseFloat(this.value)||0;renderCartModal()">
+          </div>
+        </div>
+      </div>
+      ${CART_PAY_MODE==='Cash' ? `<div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+        <input id="cart-tendered" type="number" step="any" placeholder="Cash Tendered (₹)" oninput="recalcCartChangeReturn()" style="flex:1;">
+        <strong id="cart-change-lbl" style="color:var(--green);font-size:13px;white-space:nowrap;">Change Due: ₹ 0.00</strong>
+      </div>` : ""}
+    </div>` : ""}
+    <div class="sub-panel" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div style="font-size:12px;color:var(--muted);">Subtotal: <strong>${money(subtotal)}</strong>${discAmt>0?' • Disc: -'+money(discAmt):''}${CART_IS_GST?' • GST: '+money(tax):''}</div>
       <div style="font-size:18px;font-weight:800;color:var(--green);">Total: ${money(total)}</div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:10px;">
-      <button class="btn btn-outline btn-lg" onclick="closeModal('picker-modal')">Continue Shopping</button>
-      <button class="btn btn-orange btn-lg" style="flex:1;" ${CART_ITEMS.length?'':'disabled'} onclick="checkoutCartToBill()">Checkout → Create Bill</button>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="closeModal('picker-modal')">Continue</button>
+      <button class="btn btn-soft" ${CART_ITEMS.length?'':'disabled'} onclick="checkoutCartToBill()">Open in Bill Editor</button>
+      <button class="btn btn-orange" style="flex:1;" ${CART_ITEMS.length?'':'disabled'} onclick="instantCheckoutCart()">⚡ Instant Checkout &amp; Print</button>
     </div>
   `;
 }
+async function instantCheckoutCart() {
+  if (!CART_ITEMS.length) return;
+  const cname = autocorrectJs(document.getElementById("cart-cust-name")?.value || "") || "Walk-in Customer";
+  const cphone = (document.getElementById("cart-cust-phone")?.value || "").trim();
+  const { subtotal, discAmt, total } = getCartTotals();
+  let invNo = "";
+  try {
+    const nxt = await api("/api/invoices/next-number");
+    invNo = nxt.invoice_no || "";
+  } catch (e) {
+    invNo = "INV-" + Date.now().toString().slice(-6);
+  }
+  const items = CART_ITEMS.map(it => {
+    const dAmt = computeItemDiscountAmt(it);
+    return {
+      description: autocorrectJs(it.product_name),
+      hsn: it.hsn || "",
+      qty: Number(it.qty || 1),
+      rate: Number(it.rate || 0),
+      discount: dAmt,
+      gst_rate: CART_IS_GST ? Number(it.gst_rate ?? 18) : 0,
+      amount: Math.round(Math.max(0, Number(it.qty || 1) * Number(it.rate || 0) - dAmt) * 100) / 100
+    };
+  });
+  const body = {
+    invoice_no: invNo,
+    invoice_date: todayDMY(),
+    customer: cname,
+    customer_phone: cphone,
+    customer_address: "",
+    customer_gstin: "",
+    bill_type: CART_IS_GST ? "GST Invoice" : "Non-GST Bill",
+    tax_mode: CART_IS_GST ? "Intra-state (CGST + SGST)" : "Non-GST",
+    tax_rate: CART_IS_GST ? (COMPANY.default_gst_rate || 18) : 0,
+    discount_amount: discAmt,
+    payment_mode: CART_PAY_MODE,
+    paid_amount: CART_PAY_MODE === "Credit" ? 0 : Math.round(total * 100) / 100,
+    notes: "",
+    items
+  };
+  try {
+    const res = await api("/api/invoices", { method: "POST", body: JSON.stringify(body) });
+    CART_ITEMS = []; CART_DISC_VAL = 0;
+    saveCartStorage();
+    closeModal("picker-modal");
+    toast("✓ Checked out " + res.invoice.invoice_no);
+    loadDashboard();
+    if (CURRENT_SEC === "bills") loadDocs();
+    showPrintModal("invoice", res.invoice);
+  } catch (e) {
+    if (!navigator.onLine || /failed to fetch|network|timeout/i.test(String(e.message))) {
+      enqueueOfflineOp("/api/invoices", "POST", body);
+      CART_ITEMS = []; CART_DISC_VAL = 0;
+      saveCartStorage();
+      closeModal("picker-modal");
+      toast("⚠ Offline — Checkout queued for Neon sync");
+      showPrintModal("invoice", Object.assign({ subtotal, gst: 0, total, status: "QUEUED" }, body));
+    } else {
+      toast(e.message);
+    }
+  }
+}
 async function checkoutCartToBill() {
   if (!CART_ITEMS.length) return;
+  const cname = autocorrectJs(document.getElementById("cart-cust-name")?.value || "");
+  const cphone = (document.getElementById("cart-cust-phone")?.value || "").trim();
   const itemsToTransfer = CART_ITEMS.map(it => ({
     description: it.product_name,
     hsn: it.hsn || "",
     qty: Number(it.qty || 1),
     rate: Number(it.rate || 0),
-    discount: Number(it.discount || 0),
+    discount: computeItemDiscountAmt(it),
+    discount_mode: it.discount_mode || "flat",
+    discount_val: it.discount_val !== undefined ? it.discount_val : (it.discount || 0),
     gst_rate: Number(it.gst_rate ?? 18),
     base_gst_rate: Number(it.gst_rate ?? 18),
     stock_qty: Number(it.stock_qty ?? 0)
@@ -2551,10 +3123,18 @@ async function checkoutCartToBill() {
   closeModal("picker-modal");
   const alreadyInBill = CURRENT_SEC === "bills" && document.getElementById("doc-create-view")?.style.display === "block" && DOC_MODE === "invoice";
   if (!alreadyInBill) await openDocForm("invoice");
+  if (cphone) document.getElementById("df-phone").value = cphone;
+  if (cname) document.getElementById("df-name").value = cname;
+  setDocBillType(CART_IS_GST);
+  if (CART_DISC_VAL > 0) {
+    const dt = document.getElementById("df-disc-type");
+    if (dt) dt.value = CART_DISC_TYPE;
+    document.getElementById("df-disc-amt").value = String(CART_DISC_VAL);
+  }
   itemsToTransfer.forEach(it => addOrIncrementCartItem(it));
-  CART_ITEMS = [];
+  CART_ITEMS = []; CART_DISC_VAL = 0;
   saveCartStorage();
-  toast(`✓ Checked out ${itemsToTransfer.length} cart item(s) to Bill`);
+  toast(`✓ Transferred ${itemsToTransfer.length} cart item(s) to Bill`);
 }
 function openPurchaseModal() {
   document.getElementById("picker-body").innerHTML = `
@@ -3067,12 +3647,65 @@ async function deleteUser(uid, uname) {
   } catch (e) { toast(e.message); }
 }
 
+// --- APP UPDATES & DOWNLOADS HUB ---
+function openDownloadsModal() {
+  document.getElementById("picker-body").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 class="section-title" style="margin:0;">🚀 SAI INFOTECH App Releases &amp; Downloads</h3>
+      <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
+    </div>
+    <div class="sub-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:800;color:var(--heading);">🌐 Web Cloud Portal (Current)</div>
+          <div style="font-size:12px;color:var(--muted);">Version 1.0.0 • Vercel + Neon PostgreSQL Sync</div>
+        </div>
+        <span class="status-pill st-ACTIVE">ACTIVE</span>
+      </div>
+    </div>
+    <div class="list-row">
+      <div>
+        <div style="font-weight:800;color:var(--heading);">💻 Windows Desktop App (.exe Setup)</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-exe-ver">SAI_INFOTECH_Billing_Setup.exe • Offline SQLite + Thermal Print</div>
+      </div>
+      <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-exe/releases/latest" target="_blank" rel="noopener">Download EXE</a>
+    </div>
+    <div class="list-row">
+      <div>
+        <div style="font-weight:800;color:var(--heading);">📱 Android Mobile App (.apk)</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-apk-ver">SAI INFOTECH Billing APK • Camera ML Kit + Bluetooth Print</div>
+      </div>
+      <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/saiinfotech-billing-apk/releases/latest" target="_blank" rel="noopener">Download APK</a>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-soft btn-block" onclick="checkGitHubReleases()">⟳ Check Latest GitHub Releases</button>
+    </div>
+  `;
+  openModal("picker-modal");
+}
+async function checkGitHubReleases() {
+  for (const [repo, elId, label] of [
+    ["abhinasheaswar/sai-infotech-billing-exe", "dl-exe-ver", "Windows Setup"],
+    ["abhinasheaswar/saiinfotech-billing-apk", "dl-apk-ver", "Android APK"],
+  ]) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
+      if (r.ok) {
+        const d = await r.json();
+        const el = document.getElementById(elId);
+        if (el && d.tag_name) el.textContent = `${label} • Latest: ${d.tag_name} (${String(d.published_at || "").slice(0, 10)})`;
+      }
+    } catch (e) {}
+  }
+  toast("Checked GitHub Releases");
+}
+
 // --- CONTINUOUS 30s & FOCUS AUTO-SYNC ---
 async function syncAll(showMsg = false) {
   if (!getAuthToken()) { showLogin(""); return; }
-  const btn = document.getElementById("sync-btn");
-  btn.textContent = "⟳ Syncing...";
+  updateSyncIndicator("syncing");
   try {
+    const flushed = await flushOfflineQueue();
     await Promise.all([loadCurrentUser(), loadDashboard(), loadProductsCache(), loadCustomersCache()]);
     if (CURRENT_SEC === "bills") await loadDocs();
     if (CURRENT_SEC === "products") renderProductsList();
@@ -3080,21 +3713,30 @@ async function syncAll(showMsg = false) {
     if (CURRENT_SEC === "expenses") await loadExpenses();
     if (CURRENT_SEC === "users") await loadUsers();
     document.getElementById("set-last-sync").textContent = "Last synced: " + new Date().toLocaleTimeString();
-    btn.textContent = "● Cloud Synced";
-    if (showMsg) toast("✓ Synced with Cloud");
+    updateSyncIndicator();
+    if (flushed > 0) toast(`✓ Synced ${flushed} queued offline bill(s) to Neon!`);
+    else if (showMsg) toast("✓ Synced with Cloud");
   } catch (e) {
-    btn.textContent = "⟳ Sync";
+    updateSyncIndicator("offline");
     if (showMsg && e.message !== "Unauthorized") toast(e.message);
   }
 }
 
+const ZOOM_STEPS = [80, 90, 100, 110, 125, 150];
+const THEME_MODES = ["SYSTEM", "LIGHT", "DARK", "HIGH_CONTRAST"];
 function applyAppPreferences() {
   const th = localStorage.getItem("sai_theme_mode") || "SYSTEM";
-  const zm = parseInt(localStorage.getItem("sai_zoom_pct") || "100", 10);
+  const rawZm = parseInt(localStorage.getItem("sai_zoom_pct") || "100", 10);
+  const zm = Math.max(80, Math.min(150, isNaN(rawZm) ? 100 : rawZm));
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = th === "DARK" || (th === "SYSTEM" && prefersDark);
-  document.body.classList.toggle("theme-dark", isDark);
-  document.body.style.zoom = (zm / 100).toFixed(2);
+  const isHC = th === "HIGH_CONTRAST";
+  const isDark = isHC || th === "DARK" || (th === "SYSTEM" && prefersDark);
+  [document.documentElement, document.body].forEach(node => {
+    if (!node) return;
+    node.classList.toggle("theme-dark", isDark);
+    node.classList.toggle("theme-hc", isHC);
+  });
+  document.documentElement.style.zoom = (zm / 100).toFixed(2);
   document.querySelectorAll("#app-theme-chips .choice-chip").forEach(b => {
     b.className = "choice-chip " + (b.getAttribute("data-th") === th ? "sel-blue" : "");
   });
@@ -3102,14 +3744,41 @@ function applyAppPreferences() {
   const lb = document.getElementById("app-zoom-lbl");
   if (sl) sl.value = String(zm);
   if (lb) lb.textContent = zm + "%";
+  const tzs = document.getElementById("top-zoom-sel");
+  if (tzs) {
+    const nearest = ZOOM_STEPS.reduce((a, b) => Math.abs(b - zm) < Math.abs(a - zm) ? b : a, 100);
+    tzs.value = String(nearest);
+  }
+  const tb = document.getElementById("top-theme-btn");
+  if (tb) {
+    const icoMap = { SYSTEM: "◐", LIGHT: "☀", DARK: "🌙", HIGH_CONTRAST: "◈" };
+    tb.textContent = icoMap[th] || "◐";
+    tb.title = `Theme: ${th.replace("_", " ")} (Click to switch)`;
+  }
+  applyPrintPageStyle(PRINT_SIZE);
 }
 function setAppTheme(mode) {
   localStorage.setItem("sai_theme_mode", mode);
   applyAppPreferences();
 }
+function cycleAppTheme() {
+  const cur = localStorage.getItem("sai_theme_mode") || "SYSTEM";
+  const next = THEME_MODES[(THEME_MODES.indexOf(cur) + 1) % THEME_MODES.length];
+  setAppTheme(next);
+  toast("Theme: " + next.replace("_", " "));
+}
 function setAppZoom(pct) {
-  localStorage.setItem("sai_zoom_pct", String(pct));
+  const clamped = Math.max(80, Math.min(150, parseInt(pct, 10) || 100));
+  localStorage.setItem("sai_zoom_pct", String(clamped));
   applyAppPreferences();
+}
+function stepAppZoom(delta) {
+  const cur = parseInt(localStorage.getItem("sai_zoom_pct") || "100", 10) || 100;
+  let idx = ZOOM_STEPS.findIndex(v => v >= cur);
+  if (idx < 0) idx = ZOOM_STEPS.length - 1;
+  const nextIdx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, idx + delta));
+  setAppZoom(ZOOM_STEPS[nextIdx]);
+  toast("Zoom: " + ZOOM_STEPS[nextIdx] + "%");
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -3119,18 +3788,43 @@ window.addEventListener("DOMContentLoaded", () => {
   applyBranding();
   refreshUserBadges();
   refreshCartBadges();
+  updateSyncIndicator();
   try {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyAppPreferences());
   } catch (e) {}
+  window.addEventListener("online", () => { updateSyncIndicator(); if (getAuthToken()) syncAll(false); });
+  window.addEventListener("offline", () => updateSyncIndicator("offline"));
   if (!getAuthToken()) showLogin("");
   else syncAll(false);
   setInterval(() => { if (getAuthToken() && !document.hidden) syncAll(false); }, 30000);
   window.addEventListener("focus", () => { if (getAuthToken()) syncAll(false); });
   window.addEventListener("keydown", (ev) => {
     if (!getAuthToken()) return;
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === "+" || ev.key === "=")) {
+      ev.preventDefault(); stepAppZoom(1); return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "-") {
+      ev.preventDefault(); stepAppZoom(-1); return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "0") {
+      ev.preventDefault(); setAppZoom(100); toast("Zoom: 100%"); return;
+    }
     if (ev.key === "F1") { ev.preventDefault(); openDocForm("invoice"); }
-    else if (ev.key === "F2") { ev.preventDefault(); switchSection("products"); }
+    else if (ev.key === "F2") {
+      ev.preventDefault();
+      if (CURRENT_SEC === "bills" && document.getElementById("doc-create-view")?.style.display === "block") {
+        document.getElementById("df-cart-search")?.focus();
+      } else if (CURRENT_SEC === "products") {
+        document.getElementById("prod-search")?.focus();
+      } else if (CURRENT_SEC === "bills") {
+        document.getElementById("bill-search")?.focus();
+      } else {
+        switchSection("products");
+        setTimeout(() => document.getElementById("prod-search")?.focus(), 80);
+      }
+    }
     else if (ev.key === "F3") { ev.preventDefault(); openBarcodeLookup(); }
+    else if (ev.key === "F9") { ev.preventDefault(); openCartModal(); }
     else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
       if (CURRENT_SEC === "bills" && document.getElementById("doc-create-view")?.style.display === "block") {
         ev.preventDefault(); saveDocForm(false);
