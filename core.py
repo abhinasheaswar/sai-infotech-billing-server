@@ -298,12 +298,17 @@ def _ensure_column(db: DBAdapter, table: str, col: str, col_def_pg: str, col_def
     try:
         if db.kind == "postgres":
             db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {col_def_pg}")
+            db.commit()
         else:
             cols = {r["name"] for r in db.fetchall(f"PRAGMA table_info({table})")}
             if col not in cols:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def_sq}")
+                db.commit()
     except Exception:
-        pass
+        try:
+            db.rollback()
+        except Exception:
+            pass
 
 
 def init_db(force: bool = False):
