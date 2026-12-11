@@ -1,4 +1,0 @@
-// Top-level build file for SAI INFOTECH Billing Android App (Android Studio Rabbit 2 compatible)
-plugins {
-    id 'com.android.application' version '8.7.3' apply false
-}
