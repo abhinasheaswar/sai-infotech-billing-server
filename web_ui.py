@@ -540,25 +540,53 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <h1 class="login-brand">SAI INFOTECH</h1>
     <div class="login-sub">Billing &amp; Inventory Management</div>
     <div class="login-card">
-      <h2>Sign In</h2>
-      <div class="field-wrap">
-        <label class="field-lbl">Username</label>
-        <div class="input-icon-box">
-          <span class="ico-l">👤</span>
-          <input id="login-user" autocomplete="username" placeholder="saiinfotech">
+      <div id="login-signin-view">
+        <h2>Sign In</h2>
+        <div class="field-wrap">
+          <label class="field-lbl">Username</label>
+          <div class="input-icon-box">
+            <span class="ico-l">👤</span>
+            <input id="login-user" autocomplete="username" placeholder="SAI INFOTECH or sai_name">
+          </div>
         </div>
-      </div>
-      <div class="field-wrap">
-        <label class="field-lbl">Password</label>
-        <div class="input-icon-box">
-          <span class="ico-l">🔒</span>
-          <input id="login-pass" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter')submitLogin()">
-          <button type="button" class="ico-r" onclick="toggleLoginPw()">👁</button>
+        <div class="field-wrap">
+          <label class="field-lbl">Password</label>
+          <div class="input-icon-box">
+            <span class="ico-l">🔒</span>
+            <input id="login-pass" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter')submitLogin()">
+            <button type="button" class="ico-r" onclick="toggleLoginPw()">👁</button>
+          </div>
         </div>
+        <label class="chk-row"><input id="login-remember" type="checkbox" checked> Keep me signed in</label>
+        <div class="err-pill" id="login-err"></div>
+        <button class="btn btn-orange btn-lg btn-block" onclick="submitLogin()">Login</button>
+        <button type="button" class="btn btn-soft btn-block" id="btn-show-register" style="margin-top:10px;" onclick="toggleLoginMode(true)">➕ Create User</button>
       </div>
-      <label class="chk-row"><input id="login-remember" type="checkbox" checked> Keep me signed in</label>
-      <div class="err-pill" id="login-err"></div>
-      <button class="btn btn-orange btn-lg btn-block" onclick="submitLogin()">Login</button>
+
+      <div id="login-register-view" style="display:none;">
+        <h2>Create Staff User</h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Submit a staff account request. An Administrator must approve it before sign-in.</div>
+        <div class="field-wrap">
+          <label class="field-lbl">Full Name *</label>
+          <input id="reg-name" placeholder="e.g. Akhil Kumar">
+        </div>
+        <div class="field-wrap">
+          <label class="field-lbl">Username * (must start with <code>sai_</code>)</label>
+          <input id="reg-user" placeholder="e.g. sai_akhil" oninput="this.value=this.value.toLowerCase().replace(/\s+/g,'')">
+        </div>
+        <div class="field-wrap">
+          <label class="field-lbl">Password * (min 4 characters)</label>
+          <input id="reg-pass" type="password" placeholder="Create password">
+        </div>
+        <div class="field-wrap">
+          <label class="field-lbl">Confirm Password *</label>
+          <input id="reg-pass2" type="password" placeholder="Repeat password" onkeydown="if(event.key==='Enter')submitRegister()">
+        </div>
+        <div class="err-pill" id="reg-err"></div>
+        <div id="reg-ok" style="display:none;background:var(--green-soft-bg);color:var(--green-soft-fg);padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
+        <button type="button" class="btn btn-orange btn-lg btn-block" onclick="submitRegister()">Submit Request</button>
+        <button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="toggleLoginMode(false)">← Back to Sign In</button>
+      </div>
     </div>
   </div>
 </div>
@@ -573,7 +601,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </div>
   <div class="topbar-right">
-    <button class="user-pill" id="top-user-pill" title="Account &amp; Users" onclick="switchSection('users')">👤 saiinfotech</button>
+    <button class="user-pill" id="top-user-pill" title="Account &amp; Password" onclick="onUserPillClick()">👤 saiinfotech</button>
     <select class="top-select" id="top-zoom-sel" title="UI Scale / Zoom (Ctrl+ / Ctrl-)" onchange="setAppZoom(this.value)">
       <option value="80">80%</option>
       <option value="90">90%</option>
@@ -599,7 +627,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <button class="rail-btn" data-sec="products" onclick="switchSection('products')"><span class="r-ico">📦</span><span>Products</span></button>
     <button class="rail-btn" data-sec="parties" onclick="switchSection('parties')"><span class="r-ico">👥</span><span>Parties</span></button>
     <button class="rail-btn" data-sec="expenses" onclick="switchSection('expenses')"><span class="r-ico">💳</span><span>Expenses</span></button>
-    <button class="rail-btn" data-sec="users" onclick="switchSection('users')"><span class="r-ico">🛡️</span><span>Users</span></button>
+    <button class="rail-btn" id="rail-users-btn" data-sec="users" onclick="switchSection('users')" style="display:none;"><span class="r-ico">🛡️</span><span>Users</span><span id="users-pending-badge" class="status-pill st-PENDING" style="display:none;margin-left:auto;padding:2px 7px;font-size:10.5px;">0</span></button>
     <div style="margin-top:auto;padding-top:10px;">
       <button class="btn btn-blue btn-block" id="rail-cart-btn" style="height:42px;border-radius:12px;margin-bottom:10px;" onclick="openCartModal()">🛒 Cart (0)</button>
       <div class="rail-footer" style="margin-top:0;">
@@ -675,6 +703,13 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       <h3 class="section-title" style="margin-top:18px;">Recent Bills</h3>
       <div id="home-recent-bills"></div>
+      <div id="home-staff-summary-card" class="card" style="display:none;margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h3 class="section-title" style="margin:0;">📊 Bills Generated by Staff</h3>
+          <button class="btn btn-soft btn-sm" onclick="switchSection('users')">Manage Staff &amp; Approvals</button>
+        </div>
+        <div id="home-staff-summary-wrap"></div>
+      </div>
       <div style="margin-top:16px;display:flex;justify-content:flex-start;align-items:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-blue" id="home-bottom-cart-btn" style="height:42px;border-radius:12px;" onclick="openCartModal()">🛒 Cart (0)</button>
         <button class="btn btn-soft" style="height:42px;border-radius:12px;" onclick="openBarcodeLookup()">⌗ Quick Scan-to-Cart (F3)</button>
@@ -909,17 +944,22 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div id="expenses-list-wrap">Loading...</div>
     </section>
 
-    <!-- SECTION: USER MANAGEMENT -->
+    <!-- SECTION: USER MANAGEMENT (ADMIN ONLY) -->
     <section id="sec-users" class="section-page">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
         <div>
-          <h3 class="section-title" style="margin:0;">User Management</h3>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Manage login accounts, roles &amp; access shared between Web &amp; Desktop EXE</div>
+          <h3 class="section-title" style="margin:0;">Admin User Management</h3>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Approve staff registration requests, reset passwords &amp; view staff billing reports</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-soft" onclick="openSelfPasswordModal()">🔑 Change My Password</button>
-          <button class="btn btn-orange" id="btn-add-user" onclick="openUserModal()">+ Add User</button>
+          <button class="btn btn-orange" id="btn-add-user" onclick="openUserModal()">+ Create Staff / User</button>
         </div>
+      </div>
+
+      <div id="pending-users-banner" class="card" style="display:none;border-color:var(--orange);background:var(--orange-container);padding:12px 16px;">
+        <div style="font-weight:800;color:var(--qa-or-fg);font-size:13.5px;margin-bottom:8px;" id="pending-users-title">⏳ Pending Staff Approval Requests</div>
+        <div id="pending-users-wrap"></div>
       </div>
 
       <div class="grid-4" style="margin-bottom:14px;">
@@ -928,30 +968,35 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="kpi-val" id="u-kpi-total" style="font-size:20px;margin-top:6px;">0</div>
         </div>
         <div class="kpi-card" style="padding:14px;">
-          <div class="kpi-lbl">Active Accounts</div>
+          <div class="kpi-lbl">Approved Active</div>
           <div class="kpi-val" id="u-kpi-active" style="font-size:20px;margin-top:6px;color:var(--green);">0</div>
         </div>
         <div class="kpi-card" style="padding:14px;">
-          <div class="kpi-lbl">Administrators</div>
-          <div class="kpi-val" id="u-kpi-admin" style="font-size:20px;margin-top:6px;">0</div>
+          <div class="kpi-lbl">Pending Approval</div>
+          <div class="kpi-val" id="u-kpi-pending" style="font-size:20px;margin-top:6px;color:var(--orange);">0</div>
         </div>
         <div class="kpi-card" style="padding:14px;">
-          <div class="kpi-lbl">Staff / Cashiers</div>
+          <div class="kpi-lbl">Staff / Admins</div>
           <div class="kpi-val" id="u-kpi-staff" style="font-size:20px;margin-top:6px;">0</div>
         </div>
       </div>
 
       <div class="card" style="padding:12px;">
-        <input id="user-search" placeholder="Search by username, full name or role..." oninput="renderUsersList()">
+        <input id="user-search" placeholder="Search by username, full name, status or role..." oninput="renderUsersList()">
         <div class="chip-row" id="user-role-chips" style="margin-top:10px;">
-          <button type="button" class="choice-chip sel-blue" data-ur="ALL" onclick="setUserRoleFilter('ALL')">All Roles</button>
+          <button type="button" class="choice-chip sel-blue" data-ur="ALL" onclick="setUserRoleFilter('ALL')">All</button>
+          <button type="button" class="choice-chip" data-ur="pending" onclick="setUserRoleFilter('pending')">Pending</button>
+          <button type="button" class="choice-chip" data-ur="approved" onclick="setUserRoleFilter('approved')">Approved</button>
           <button type="button" class="choice-chip" data-ur="admin" onclick="setUserRoleFilter('admin')">Admin</button>
           <button type="button" class="choice-chip" data-ur="staff" onclick="setUserRoleFilter('staff')">Staff</button>
-          <button type="button" class="choice-chip" data-ur="cashier" onclick="setUserRoleFilter('cashier')">Cashier</button>
-          <button type="button" class="choice-chip" data-ur="viewer" onclick="setUserRoleFilter('viewer')">Viewer</button>
         </div>
       </div>
       <div id="users-list-wrap">Loading users...</div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3 class="section-title" style="margin-bottom:8px;">📊 Staff Billing Summary (Bills Generated by Staff)</h3>
+        <div id="staff-billing-wrap">Loading summary...</div>
+      </div>
     </section>
 
     <!-- SECTION: SETTINGS -->
@@ -1040,8 +1085,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
               <div style="font-size:13px;font-weight:800;">Account Session</div>
               <div style="font-size:12px;color:var(--muted);" id="set-acc-user">Signed in as saiinfotech</div>
             </div>
-            <div style="display:flex;gap:8px;">
-              <button class="btn btn-soft btn-sm" onclick="switchSection('users')">🛡️ Manage Users</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-soft btn-sm" id="set-self-pw-btn" onclick="openSelfPasswordModal()">🔑 Change My Password</button>
+              <button class="btn btn-soft btn-sm" id="set-manage-users-btn" style="display:none;" onclick="switchSection('users')">🛡️ Manage Users</button>
               <button class="btn btn-red-soft btn-sm" onclick="logoutUser()">Sign Out</button>
             </div>
           </div>
@@ -1077,15 +1123,15 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="sub-panel" style="margin-top:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
-              <div style="font-weight:800;color:var(--heading);font-size:13.5px;">🚀 Native App Installers &amp; Updates (Web v1.0.0)</div>
-              <div style="font-size:12px;color:var(--muted);">Download the Windows Desktop Setup (.exe) or Android App (.apk) from GitHub Releases</div>
+              <div style="font-weight:800;color:var(--heading);font-size:13.5px;">🚀 Native App Installers &amp; Downloads</div>
+              <div style="font-size:12px;color:var(--muted);">Direct installers from the official SAI INFOTECH Downloads release</div>
             </div>
-            <button type="button" class="btn btn-soft btn-sm" onclick="openDownloadsModal()">Open Release Hub</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openDownloadsModal()">Open Downloads</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-exe/releases/latest" target="_blank" rel="noopener">💻 Windows Setup (.exe)</a>
-            <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/saiinfotech-billing-apk/releases/latest" target="_blank" rel="noopener">📱 Android App (.apk)</a>
-            <a class="btn btn-outline btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server" target="_blank" rel="noopener">☁ Cloud Server Repo</a>
+            <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing_Setup.exe" target="_blank" rel="noopener">💻 Setup Installer (.exe)</a>
+            <a class="btn btn-soft btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.exe" target="_blank" rel="noopener">⚡ Standalone (.exe)</a>
+            <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/app-release.apk" target="_blank" rel="noopener">📱 Android App (.apk)</a>
           </div>
         </div>
         <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;text-align:center;">
@@ -1104,7 +1150,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   <button class="bnav-btn" data-sec="products" onclick="switchSection('products')"><span class="b-pill">📦</span><span>Products</span></button>
   <button class="bnav-btn" data-sec="parties" onclick="switchSection('parties')"><span class="b-pill">👥</span><span>Parties</span></button>
   <button class="bnav-btn" data-sec="expenses" onclick="switchSection('expenses')"><span class="b-pill">💳</span><span>Expenses</span></button>
-  <button class="bnav-btn" data-sec="users" onclick="switchSection('users')"><span class="b-pill">🛡️</span><span>Users</span></button>
+  <button class="bnav-btn" id="bnav-users-btn" data-sec="users" onclick="switchSection('users')" style="display:none;"><span class="b-pill">🛡️</span><span>Users</span></button>
 </nav>
 
 <!-- PRINTABLE INVOICE / QUOTATION DETAIL MODAL -->
@@ -1150,8 +1196,10 @@ let ALL_CUSTOMERS = [];
 let ALL_SUPPLIERS = [];
 let ALL_EXPENSES = [];
 let ALL_USERS = [];
-let CURRENT_USER = { username: localStorage.getItem("sai_auth_user") || "saiinfotech", role: (localStorage.getItem("sai_auth_role") || "admin").toLowerCase() };
-let CAN_MANAGE_USERS = true;
+let STAFF_BILLING_SUMMARY = [];
+let PENDING_USERS_COUNT = 0;
+let CURRENT_USER = { username: localStorage.getItem("sai_auth_user") || "saiinfotech", role: (localStorage.getItem("sai_auth_role") || "admin").toLowerCase(), full_name: localStorage.getItem("sai_auth_name") || "" };
+let CAN_MANAGE_USERS = CURRENT_USER.role === "admin";
 let USER_ROLE_FILTER = "ALL";
 let PRINT_SIZE = localStorage.getItem("sai_print_size") || "A4";
 let CURRENT_PRINT_DOC = null;
@@ -1339,7 +1387,54 @@ function showLogin(msg = "") {
   const err = document.getElementById("login-err");
   err.textContent = msg;
   err.style.display = msg ? "block" : "none";
+  toggleLoginMode(false);
   document.getElementById("login-screen").classList.add("open");
+  setTimeout(() => document.getElementById("login-user")?.focus(), 80);
+}
+function toggleLoginMode(registerMode) {
+  const s = document.getElementById("login-signin-view");
+  const r = document.getElementById("login-register-view");
+  if (s) s.style.display = registerMode ? "none" : "block";
+  if (r) r.style.display = registerMode ? "block" : "none";
+  const re = document.getElementById("reg-err"); if (re) re.style.display = "none";
+  const ro = document.getElementById("reg-ok"); if (ro) ro.style.display = "none";
+  if (registerMode) setTimeout(() => document.getElementById("reg-name")?.focus(), 60);
+}
+async function submitRegister() {
+  const fullName = (document.getElementById("reg-name")?.value || "").trim();
+  const uname = (document.getElementById("reg-user")?.value || "").trim().toLowerCase().replace(/\s+/g, "");
+  const p1 = document.getElementById("reg-pass")?.value || "";
+  const p2 = document.getElementById("reg-pass2")?.value || "";
+  const errEl = document.getElementById("reg-err");
+  const okEl = document.getElementById("reg-ok");
+  errEl.style.display = "none"; okEl.style.display = "none";
+  if (!fullName) { errEl.textContent = "Full Name is required."; errEl.style.display = "block"; return; }
+  if (!/^sai_[a-z0-9_]{2,}$/.test(uname)) {
+    errEl.textContent = "Username must be in sai_<name> format (e.g. sai_kiran).";
+    errEl.style.display = "block";
+    return;
+  }
+  if (p1.length < 4) { errEl.textContent = "Password must be at least 4 characters."; errEl.style.display = "block"; return; }
+  if (p1 !== p2) { errEl.textContent = "Passwords do not match."; errEl.style.display = "block"; return; }
+  try {
+    const res = await fetch("/api/auth/register", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ full_name: fullName, username: uname, password: p1 })
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      errEl.textContent = d.error || "Could not submit registration.";
+      errEl.style.display = "block";
+      return;
+    }
+    okEl.textContent = d.message || "Request submitted! Account pending Admin approval. Please contact SAI INFOTECH.";
+    okEl.style.display = "block";
+    document.getElementById("reg-pass").value = "";
+    document.getElementById("reg-pass2").value = "";
+  } catch (e) {
+    errEl.textContent = "Connection error: " + e.message;
+    errEl.style.display = "block";
+  }
 }
 function hideLogin() {
   document.getElementById("login-screen").classList.remove("open");
@@ -1369,12 +1464,14 @@ async function submitLogin() {
     }
     if (keep) localStorage.setItem("sai_auth_token", data.token);
     else sessionStorage.setItem("sai_auth_token", data.token);
-    CURRENT_USER = { username: data.username || u, role: String(data.role || "admin").toLowerCase() };
+    CURRENT_USER = { username: data.username || u, role: String(data.role || "staff").toLowerCase(), full_name: data.full_name || "" };
+    CAN_MANAGE_USERS = CURRENT_USER.role === "admin";
     localStorage.setItem("sai_auth_user", CURRENT_USER.username);
     localStorage.setItem("sai_auth_role", CURRENT_USER.role);
+    localStorage.setItem("sai_auth_name", CURRENT_USER.full_name || "");
     refreshUserBadges();
     hideLogin();
-    toast("✓ Signed in as " + CURRENT_USER.username);
+    toast("✓ Signed in as " + (CURRENT_USER.full_name || CURRENT_USER.username));
     syncAll(false);
   } catch (e) {
     err.textContent = "Connection error: " + e.message;
@@ -1386,20 +1483,44 @@ function logoutUser() {
   sessionStorage.removeItem("sai_auth_token");
   localStorage.removeItem("sai_auth_user");
   localStorage.removeItem("sai_auth_role");
+  localStorage.removeItem("sai_auth_name");
   showLogin("");
+}
+function onUserPillClick() {
+  if ((CURRENT_USER.role || "staff").toLowerCase() === "admin") switchSection("users");
+  else openSelfPasswordModal();
 }
 function refreshUserBadges() {
   const pill = document.getElementById("top-user-pill");
   const u = CURRENT_USER.username || "saiinfotech";
-  const r = (CURRENT_USER.role || "admin").toUpperCase();
-  if (pill) pill.textContent = `👤 ${u} • ${r}`;
+  const disp = CURRENT_USER.full_name || u;
+  const r = (CURRENT_USER.role || "staff").toUpperCase();
+  const isAdmin = CURRENT_USER.role === "admin";
+  CAN_MANAGE_USERS = isAdmin;
+  if (pill) {
+    pill.textContent = isAdmin && PENDING_USERS_COUNT > 0 ? `👤 ${disp} • ADMIN (${PENDING_USERS_COUNT} pending)` : `👤 ${disp} • ${r}`;
+    pill.title = isAdmin ? "Admin User Management & Pending Requests" : "Change My Password";
+  }
   const acc = document.getElementById("set-acc-user");
-  if (acc) acc.textContent = `Signed in as ${u} (${r})`;
+  if (acc) acc.textContent = `Signed in as ${disp} (@${u} • ${r})`;
+  const ru = document.getElementById("rail-users-btn");
+  if (ru) ru.style.display = isAdmin ? "flex" : "none";
+  const bu = document.getElementById("bnav-users-btn");
+  if (bu) bu.style.display = isAdmin ? "flex" : "none";
+  const smu = document.getElementById("set-manage-users-btn");
+  if (smu) smu.style.display = isAdmin ? "inline-flex" : "none";
+  const pbdg = document.getElementById("users-pending-badge");
+  if (pbdg) {
+    pbdg.style.display = isAdmin && PENDING_USERS_COUNT > 0 ? "inline-block" : "none";
+    pbdg.textContent = String(PENDING_USERS_COUNT);
+  }
+  const addBtn = document.getElementById("btn-add-user");
+  if (addBtn) addBtn.style.display = isAdmin ? "inline-flex" : "none";
 }
 async function loadCurrentUser() {
   try {
     const me = await api("/api/auth/me");
-    CURRENT_USER = { username: me.username || "saiinfotech", role: String(me.role || "admin").toLowerCase() };
+    CURRENT_USER = { username: me.username || "saiinfotech", role: String(me.role || "staff").toLowerCase(), full_name: me.full_name || localStorage.getItem("sai_auth_name") || "" };
     localStorage.setItem("sai_auth_user", CURRENT_USER.username);
     localStorage.setItem("sai_auth_role", CURRENT_USER.role);
     refreshUserBadges();
@@ -1461,6 +1582,10 @@ function closeModal(id) { document.getElementById(id).classList.remove("open"); 
 
 // --- NAVIGATION ---
 function switchSection(sec, opts = {}) {
+  if (sec === "users" && CURRENT_USER.role !== "admin") {
+    openSelfPasswordModal();
+    return;
+  }
   CURRENT_SEC = sec;
   document.querySelectorAll(".section-page").forEach(s => s.classList.remove("active"));
   document.getElementById("sec-" + sec).classList.add("active");
@@ -1509,16 +1634,32 @@ async function loadDashboard() {
     } else {
       banner.style.display = "none";
     }
+    if (sum.pending_users_count !== undefined && CURRENT_USER.role === "admin") {
+      PENDING_USERS_COUNT = Number(sum.pending_users_count || 0);
+      refreshUserBadges();
+    }
+    const homeStaffCard = document.getElementById("home-staff-summary-card");
+    const homeStaffWrap = document.getElementById("home-staff-summary-wrap");
+    if (homeStaffCard && homeStaffWrap) {
+      if (CURRENT_USER.role === "admin" && Array.isArray(sum.staff_billing)) {
+        STAFF_BILLING_SUMMARY = sum.staff_billing;
+        homeStaffCard.style.display = "block";
+        homeStaffWrap.innerHTML = renderStaffBillingTable(STAFF_BILLING_SUMMARY);
+      } else {
+        homeStaffCard.style.display = "none";
+      }
+    }
     try {
       const invRes = await api("/api/invoices");
       ALL_INVOICES = invRes.invoices || [];
       const rec = ALL_INVOICES.slice(0, 5);
       document.getElementById("home-recent-bills").innerHTML = rec.length ? rec.map(i => {
         const pst = i.payment_status || (i.status === "CANCELLED" ? "CANCELLED" : "PAID");
+        const byWho = i.created_by_name || i.created_by_username ? ` • By ${esc(i.created_by_name || i.created_by_username)}` : "";
         return `<div class="list-row">
           <div>
             <div style="font-weight:800;color:var(--heading);">${esc(i.invoice_no)} <span class="status-pill st-${esc(pst)}">${esc(pst)}</span></div>
-            <div style="font-size:12px;color:var(--muted);">${esc(i.customer)} • ${esc(i.invoice_date)}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(i.customer)} • ${esc(i.invoice_date)}${byWho}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <strong>${money(i.total)}</strong>
@@ -3477,18 +3618,43 @@ async function downloadBackupZip() {
 }
 
 // --- USER MANAGEMENT ---
+// --- USER MANAGEMENT (ADMIN ONLY) & SELF PASSWORD ---
+function renderStaffBillingTable(rows) {
+  if (!rows || !rows.length) return "<div style='color:var(--muted);font-size:12.5px;'>No staff billing activity recorded yet.</div>";
+  return `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
+    <thead><tr style="border-bottom:1.5px solid var(--border);text-align:left;color:var(--muted);font-size:11.5px;">
+      <th style="padding:8px 6px;">Staff Member</th>
+      <th style="padding:8px 6px;">Username</th>
+      <th style="padding:8px 6px;text-align:right;">Bills Generated</th>
+      <th style="padding:8px 6px;text-align:right;">Total Sales</th>
+      <th style="padding:8px 6px;text-align:right;">Latest Invoice Date</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r => `<tr style="border-bottom:1px solid var(--border);">
+        <td style="padding:9px 6px;font-weight:700;color:var(--heading);">${esc(r.full_name || r.username)} <span class="status-pill st-${esc(String(r.role||'staff').toUpperCase())}">${esc(String(r.role||'staff').toUpperCase())}</span></td>
+        <td style="padding:9px 6px;color:var(--muted);">@${esc(r.username)}</td>
+        <td style="padding:9px 6px;text-align:right;font-weight:800;color:var(--blue);">${Number(r.total_bills || 0)}</td>
+        <td style="padding:9px 6px;text-align:right;font-weight:700;">${money(r.total_amount || 0)}</td>
+        <td style="padding:9px 6px;text-align:right;color:var(--muted);">${esc(r.latest_invoice_date || "—")}</td>
+      </tr>`).join("")}
+    </tbody>
+  </table></div>`;
+}
 async function loadUsers() {
+  if (CURRENT_USER.role !== "admin") return;
   try {
     const d = await api("/api/users");
     ALL_USERS = d.users || [];
     CAN_MANAGE_USERS = !!d.can_manage;
+    PENDING_USERS_COUNT = Number(d.pending_count || ALL_USERS.filter(u => u.status === "pending").length);
+    if (Array.isArray(d.staff_billing)) STAFF_BILLING_SUMMARY = d.staff_billing;
     if (d.current_user) {
-      CURRENT_USER = { username: d.current_user, role: String(d.current_role || "admin").toLowerCase() };
-      refreshUserBadges();
+      CURRENT_USER = { username: d.current_user, role: String(d.current_role || "staff").toLowerCase(), full_name: CURRENT_USER.full_name || "" };
     }
-    const addBtn = document.getElementById("btn-add-user");
-    if (addBtn) addBtn.style.display = CAN_MANAGE_USERS ? "inline-flex" : "none";
+    refreshUserBadges();
     renderUsersList();
+    const sbw = document.getElementById("staff-billing-wrap");
+    if (sbw) sbw.innerHTML = renderStaffBillingTable(STAFF_BILLING_SUMMARY);
   } catch (e) { toast(e.message); }
 }
 function setUserRoleFilter(role) {
@@ -3499,18 +3665,45 @@ function setUserRoleFilter(role) {
   renderUsersList();
 }
 function renderUsersList() {
-  const activeCnt = ALL_USERS.filter(u => u.is_active).length;
-  const adminCnt = ALL_USERS.filter(u => u.role === "admin").length;
-  const staffCnt = ALL_USERS.filter(u => u.role !== "admin").length;
+  const pendingList = ALL_USERS.filter(u => (u.status || "approved") === "pending");
+  const activeCnt = ALL_USERS.filter(u => (u.status || "approved") === "approved" && u.is_active).length;
+  const pendCnt = pendingList.length;
+  PENDING_USERS_COUNT = pendCnt;
   document.getElementById("u-kpi-total").textContent = String(ALL_USERS.length);
   document.getElementById("u-kpi-active").textContent = String(activeCnt);
-  document.getElementById("u-kpi-admin").textContent = String(adminCnt);
-  document.getElementById("u-kpi-staff").textContent = String(staffCnt);
+  const pkEl = document.getElementById("u-kpi-pending");
+  if (pkEl) pkEl.textContent = String(pendCnt);
+  document.getElementById("u-kpi-staff").textContent = String(ALL_USERS.length);
+
+  const pBan = document.getElementById("pending-users-banner");
+  const pWrap = document.getElementById("pending-users-wrap");
+  if (pBan && pWrap) {
+    if (pendCnt > 0) {
+      pBan.style.display = "block";
+      document.getElementById("pending-users-title").textContent = `⏳ ${pendCnt} Pending Staff Approval Request${pendCnt > 1 ? "s" : ""}`;
+      pWrap.innerHTML = pendingList.map(u => `<div class="list-row" style="margin-bottom:6px;background:var(--card);">
+        <div>
+          <div style="font-weight:800;color:var(--heading);">${esc(u.full_name || u.username)} <span style="font-size:12px;color:var(--muted);">@${esc(u.username)}</span></div>
+          <div style="font-size:11.5px;color:var(--muted);">Requested: ${esc(String(u.created_at || "").slice(0, 16))}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-green-soft btn-sm" onclick="approveUser(${u.id})">✓ Approve</button>
+          <button class="btn btn-red-soft btn-sm" onclick="rejectUser(${u.id})">✕ Reject</button>
+        </div>
+      </div>`).join("");
+    } else {
+      pBan.style.display = "none";
+      pWrap.innerHTML = "";
+    }
+  }
 
   const q = (document.getElementById("user-search")?.value || "").toLowerCase();
   const list = ALL_USERS.filter(u => {
-    if (USER_ROLE_FILTER !== "ALL" && u.role !== USER_ROLE_FILTER) return false;
-    return !q || u.username.toLowerCase().includes(q) || (u.full_name || "").toLowerCase().includes(q) || u.role.toLowerCase().includes(q);
+    const ust = (u.status || (u.is_active ? "approved" : "pending")).toLowerCase();
+    if (USER_ROLE_FILTER === "pending" && ust !== "pending") return false;
+    else if (USER_ROLE_FILTER === "approved" && ust !== "approved") return false;
+    else if ((USER_ROLE_FILTER === "admin" || USER_ROLE_FILTER === "staff") && u.role !== USER_ROLE_FILTER) return false;
+    return !q || u.username.toLowerCase().includes(q) || (u.full_name || "").toLowerCase().includes(q) || u.role.toLowerCase().includes(q) || ust.includes(q);
   });
   const wrap = document.getElementById("users-list-wrap");
   if (!list.length) { wrap.innerHTML = "<div class='card' style='color:var(--muted);'>No matching users found.</div>"; return; }
@@ -3520,10 +3713,12 @@ function renderUsersList() {
     const uLow = String(u.username || "").toLowerCase().replace(/\s+/g, "");
     const isPrimary = uLow === "saiinfotech";
     const isSelf = uLow === curLow;
+    const ust = (u.status || (u.is_active ? "approved" : "pending")).toLowerCase();
     const initials = (u.full_name || u.username || "U").trim().slice(0, 2).toUpperCase();
     const roleUpper = (u.role || "staff").toUpperCase();
-    const avBg = u.is_active ? (u.role === "admin" ? "var(--blue-container)" : "var(--orange-container)") : "var(--red-soft-bg)";
-    const avFg = u.is_active ? (u.role === "admin" ? "var(--soft-fg)" : "var(--qa-or-fg)") : "var(--red)";
+    const statusPillClass = ust === "approved" ? "st-ACTIVE" : (ust === "pending" ? "st-PENDING" : "st-CANCELLED");
+    const avBg = ust === "approved" ? (u.role === "admin" ? "var(--blue-container)" : "var(--orange-container)") : "var(--red-soft-bg)";
+    const avFg = ust === "approved" ? (u.role === "admin" ? "var(--soft-fg)" : "var(--qa-or-fg)") : "var(--red)";
     const lastSeen = u.last_login_at ? ("Last login: " + u.last_login_at.replace("T", " ")) : (u.created_at ? ("Created: " + String(u.created_at).slice(0, 10)) : "");
     return `<div class="list-row">
       <div style="display:flex;align-items:center;gap:12px;">
@@ -3533,7 +3728,7 @@ function renderUsersList() {
             <span>${esc(u.full_name || u.username)}</span>
             <span style="font-size:12px;color:var(--muted);font-weight:600;">@${esc(u.username)}</span>
             <span class="status-pill st-${esc(roleUpper)}">${esc(roleUpper)}</span>
-            <span class="status-pill ${u.is_active ? 'st-ACTIVE' : 'st-DISABLED'}">${u.is_active ? 'ACTIVE' : 'DISABLED'}</span>
+            <span class="status-pill ${statusPillClass}">${esc(ust.toUpperCase())}</span>
             ${isPrimary ? '<span class="status-pill st-ADMIN">PRIMARY</span>' : ''}
             ${isSelf ? '<span class="status-pill st-ACTIVE">YOU</span>' : ''}
           </div>
@@ -3541,48 +3736,64 @@ function renderUsersList() {
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        ${CAN_MANAGE_USERS && ust !== "approved" ? `<button class="btn btn-green-soft btn-sm" onclick="approveUser(${u.id})">✓ Approve</button>` : ""}
+        ${CAN_MANAGE_USERS && ust === "pending" ? `<button class="btn btn-red-soft btn-sm" onclick="rejectUser(${u.id})">✕ Reject</button>` : ""}
         ${CAN_MANAGE_USERS ? `<button class="btn btn-soft btn-sm" onclick='openUserModal(${JSON.stringify(u)})'>Edit</button>` : ""}
-        ${(CAN_MANAGE_USERS || isSelf) ? `<button class="btn btn-outline btn-sm" onclick='openPasswordModal(${JSON.stringify(u)}, ${isSelf && !CAN_MANAGE_USERS})'>🔑 Password</button>` : ""}
-        ${(CAN_MANAGE_USERS && !isPrimary && !isSelf) ? `<button class="btn ${u.is_active ? 'btn-red-soft' : 'btn-green-soft'} btn-sm" onclick='toggleUserActive(${u.id}, ${!u.is_active})'>${u.is_active ? 'Disable' : 'Enable'}</button>` : ""}
+        ${(CAN_MANAGE_USERS || isSelf) ? `<button class="btn btn-outline btn-sm" onclick='openPasswordModal(${JSON.stringify(u)}, ${!CAN_MANAGE_USERS})'>🔑 Reset PW</button>` : ""}
         ${(CAN_MANAGE_USERS && !isPrimary && !isSelf) ? `<button class="btn btn-red-soft btn-sm" onclick='deleteUser(${u.id}, ${JSON.stringify(u.username)})'>🗑</button>` : ""}
       </div>
     </div>`;
   }).join("");
 }
+async function approveUser(uid) {
+  try {
+    await api(`/api/users/${uid}/approve`, { method: "POST" });
+    toast("✓ User approved");
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
+async function rejectUser(uid) {
+  try {
+    await api(`/api/users/${uid}/reject`, { method: "POST" });
+    toast("User rejected");
+    loadUsers();
+  } catch (e) { toast(e.message); }
+}
 function openUserModal(u = null) {
+  if (!CAN_MANAGE_USERS) { toast("Admin privileges required."); return; }
   document.getElementById("picker-body").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 class="section-title" style="margin:0;">${u ? 'Edit User' : 'Add New User'}</h3>
+      <h3 class="section-title" style="margin:0;">${u ? 'Edit User' : 'Create Staff / User'}</h3>
       <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
     </div>
     <div class="grid-2">
-      <div class="field-wrap"><label class="field-lbl">Username *</label><input id="um-user" value="${esc(u?.username||'')}" ${u?'disabled':''} placeholder="e.g. cashier1"></div>
+      <div class="field-wrap"><label class="field-lbl">Username *</label><input id="um-user" value="${esc(u?.username||'')}" ${u?'disabled':''} placeholder="e.g. sai_kiran"></div>
       <div class="field-wrap"><label class="field-lbl">Full Name</label><input id="um-name" value="${esc(u?.full_name||'')}" placeholder="Staff display name"></div>
       <div class="field-wrap"><label class="field-lbl">Role</label>
         <select id="um-role" ${u && u.username.toLowerCase()==='saiinfotech' ? 'disabled' : ''}>
-          <option value="admin" ${(u?.role||'staff')==='admin'?'selected':''}>Admin (Full Access + Users)</option>
           <option value="staff" ${(u?.role||'staff')==='staff'?'selected':''}>Staff (Billing &amp; Inventory)</option>
-          <option value="cashier" ${u?.role==='cashier'?'selected':''}>Cashier (POS Billing)</option>
-          <option value="viewer" ${u?.role==='viewer'?'selected':''}>Viewer (Read Only)</option>
+          <option value="admin" ${(u?.role||'staff')==='admin'?'selected':''}>Admin (Full Access + Users)</option>
         </select>
       </div>
       <div class="field-wrap"><label class="field-lbl">${u ? 'New Password (optional)' : 'Password * (min 4 chars)'}</label>
         <input id="um-pass" type="password" placeholder="${u ? 'Leave blank to keep existing' : 'Enter password'}">
       </div>
     </div>
-    <label class="chk-row"><input id="um-active" type="checkbox" ${u ? (u.is_active ? 'checked' : '') : 'checked'}> Account Active (allow login on Web &amp; Desktop)</label>
-    <button class="btn btn-orange btn-lg btn-block" onclick="saveUserModal(${u?.id||'null'})">${u ? 'Update User' : 'Create User'}</button>
+    <label class="chk-row"><input id="um-active" type="checkbox" ${u ? ((u.status||'approved')==='approved' && u.is_active ? 'checked' : '') : 'checked'}> Approved &amp; Active (allow login)</label>
+    <button class="btn btn-orange btn-lg btn-block" onclick="saveUserModal(${u?.id||'null'})">${u ? 'Update User' : 'Create Approved User'}</button>
   `;
   openModal("picker-modal");
 }
 async function saveUserModal(uid) {
   try {
+    const activeChk = document.getElementById("um-active").checked;
     const body = {
       username: document.getElementById("um-user").value.trim(),
       full_name: document.getElementById("um-name").value.trim(),
       role: document.getElementById("um-role").value,
       password: document.getElementById("um-pass").value,
-      is_active: document.getElementById("um-active").checked
+      status: activeChk ? "approved" : "pending",
+      is_active: activeChk
     };
     if (uid) {
       await api("/api/users/" + uid, { method: "PUT", body: JSON.stringify(body) });
@@ -3595,14 +3806,11 @@ async function saveUserModal(uid) {
     loadUsers();
   } catch (e) { toast(e.message); }
 }
-async function openSelfPasswordModal() {
-  if (!ALL_USERS.length) await loadUsers();
-  const curLow = (CURRENT_USER.username || "").toLowerCase().replace(/\s+/g, "");
-  const me = ALL_USERS.find(u => String(u.username || "").toLowerCase().replace(/\s+/g, "") === curLow);
-  if (!me) { toast("Current user record not found"); return; }
-  openPasswordModal(me, !CAN_MANAGE_USERS);
+function openSelfPasswordModal() {
+  const me = { id: 0, username: CURRENT_USER.username || "staff" };
+  openPasswordModal(me, CURRENT_USER.role !== "admin", true);
 }
-function openPasswordModal(u, askCurrent = false) {
+function openPasswordModal(u, askCurrent = false, isSelfEndpoint = false) {
   document.getElementById("picker-body").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <h3 class="section-title" style="margin:0;">Change Password • @${esc(u.username)}</h3>
@@ -3611,18 +3819,21 @@ function openPasswordModal(u, askCurrent = false) {
     ${askCurrent ? `<div class="field-wrap"><label class="field-lbl">Current Password *</label><input id="pw-cur" type="password"></div>` : ""}
     <div class="field-wrap"><label class="field-lbl">New Password * (min 4 chars)</label><input id="pw-new" type="password"></div>
     <div class="field-wrap"><label class="field-lbl">Confirm New Password *</label><input id="pw-cnf" type="password"></div>
-    <button class="btn btn-orange btn-lg btn-block" onclick="savePasswordModal(${u.id}, ${askCurrent})">Update Password</button>
+    <button class="btn btn-orange btn-lg btn-block" onclick='savePasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")}, ${askCurrent}, ${isSelfEndpoint})'>Update Password</button>
   `;
   openModal("picker-modal");
 }
-async function savePasswordModal(uid, askCurrent) {
+async function savePasswordModal(uid, uname, askCurrent, isSelfEndpoint) {
   const n1 = document.getElementById("pw-new").value;
   const n2 = document.getElementById("pw-cnf").value;
+  if (n1.length < 4) { toast("Password must be at least 4 characters"); return; }
   if (n1 !== n2) { toast("Passwords do not match"); return; }
   try {
-    await api(`/api/users/${uid}/password`, {
+    const endpoint = isSelfEndpoint ? "/api/auth/change-password" : `/api/users/${uid}/password`;
+    await api(endpoint, {
       method: "POST",
       body: JSON.stringify({
+        username: uname,
         current_password: askCurrent ? (document.getElementById("pw-cur")?.value || "") : "",
         new_password: n1
       })
@@ -3633,7 +3844,7 @@ async function savePasswordModal(uid, askCurrent) {
 }
 async function toggleUserActive(uid, active) {
   try {
-    await api("/api/users/" + uid, { method: "PUT", body: JSON.stringify({ is_active: active }) });
+    await api("/api/users/" + uid, { method: "PUT", body: JSON.stringify({ is_active: active, status: active ? "approved" : "pending" }) });
     toast(active ? "✓ User enabled" : "User disabled");
     loadUsers();
   } catch (e) { toast(e.message); }
@@ -3648,6 +3859,8 @@ async function deleteUser(uid, uname) {
 }
 
 // --- APP UPDATES & DOWNLOADS HUB ---
+const RELEASE_TAG_URL = "https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/tag/Downloads";
+const RELEASE_API_URL = "https://api.github.com/repos/abhinasheaswar/sai-infotech-billing-server/releases/tags/Downloads";
 function openDownloadsModal() {
   document.getElementById("picker-body").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -3665,39 +3878,57 @@ function openDownloadsModal() {
     </div>
     <div class="list-row">
       <div>
-        <div style="font-weight:800;color:var(--heading);">💻 Windows Desktop App (.exe Setup)</div>
-        <div style="font-size:12px;color:var(--muted);" id="dl-exe-ver">SAI_INFOTECH_Billing_Setup.exe • Offline SQLite + Thermal Print</div>
+        <div style="font-weight:800;color:var(--heading);">💻 Windows Setup Installer (.exe)</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-setup-meta">SAI_INFOTECH_Billing_Setup.exe • Desktop Installer</div>
       </div>
-      <a class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-exe/releases/latest" target="_blank" rel="noopener">Download EXE</a>
+      <a id="dl-setup-link" class="btn btn-blue btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing_Setup.exe" target="_blank" rel="noopener">Download Setup</a>
+    </div>
+    <div class="list-row">
+      <div>
+        <div style="font-weight:800;color:var(--heading);">⚡ Windows Standalone App (.exe)</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-exe-meta">SAI_INFOTECH_Billing.exe • Portable Offline SQLite + Thermal Print</div>
+      </div>
+      <a id="dl-exe-link" class="btn btn-soft btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/SAI_INFOTECH_Billing.exe" target="_blank" rel="noopener">Download EXE</a>
     </div>
     <div class="list-row">
       <div>
         <div style="font-weight:800;color:var(--heading);">📱 Android Mobile App (.apk)</div>
-        <div style="font-size:12px;color:var(--muted);" id="dl-apk-ver">SAI INFOTECH Billing APK • Camera ML Kit + Bluetooth Print</div>
+        <div style="font-size:12px;color:var(--muted);" id="dl-apk-meta">app-release.apk • Camera ML Kit + Bluetooth Print</div>
       </div>
-      <a class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/saiinfotech-billing-apk/releases/latest" target="_blank" rel="noopener">Download APK</a>
+      <a id="dl-apk-link" class="btn btn-orange btn-sm" style="text-decoration:none;" href="https://github.com/abhinasheaswar/sai-infotech-billing-server/releases/download/Downloads/app-release.apk" target="_blank" rel="noopener">Download APK</a>
     </div>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-soft btn-block" onclick="checkGitHubReleases()">⟳ Check Latest GitHub Releases</button>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button class="btn btn-soft" style="flex:1;" onclick="checkGitHubReleases()">⟳ Refresh Release Assets</button>
+      <a class="btn btn-outline" style="text-decoration:none;" href="${RELEASE_TAG_URL}" target="_blank" rel="noopener">Open Release Page</a>
     </div>
   `;
   openModal("picker-modal");
+  checkGitHubReleases(false);
 }
-async function checkGitHubReleases() {
-  for (const [repo, elId, label] of [
-    ["abhinasheaswar/sai-infotech-billing-exe", "dl-exe-ver", "Windows Setup"],
-    ["abhinasheaswar/saiinfotech-billing-apk", "dl-apk-ver", "Android APK"],
-  ]) {
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
-      if (r.ok) {
-        const d = await r.json();
-        const el = document.getElementById(elId);
-        if (el && d.tag_name) el.textContent = `${label} • Latest: ${d.tag_name} (${String(d.published_at || "").slice(0, 10)})`;
-      }
-    } catch (e) {}
-  }
-  toast("Checked GitHub Releases");
+async function checkGitHubReleases(showToast = true) {
+  try {
+    const r = await fetch(RELEASE_API_URL);
+    if (r.ok) {
+      const d = await r.json();
+      const assets = Array.isArray(d.assets) ? d.assets : [];
+      const mapAssets = [
+        ["SAI_INFOTECH_Billing_Setup.exe", "dl-setup-link", "dl-setup-meta", "Windows Setup"],
+        ["SAI_INFOTECH_Billing.exe", "dl-exe-link", "dl-exe-meta", "Standalone EXE"],
+        ["app-release.apk", "dl-apk-link", "dl-apk-meta", "Android APK"],
+      ];
+      mapAssets.forEach(([fname, linkId, metaId, label]) => {
+        const asset = assets.find(a => String(a.name || "").toLowerCase() === fname.toLowerCase());
+        const aEl = document.getElementById(linkId);
+        const mEl = document.getElementById(metaId);
+        if (asset && aEl && asset.browser_download_url) aEl.href = asset.browser_download_url;
+        if (asset && mEl) {
+          const mb = (Number(asset.size || 0) / (1024 * 1024)).toFixed(1);
+          mEl.textContent = `${fname} • ${mb} MB • Updated ${String(asset.updated_at || d.published_at || "").slice(0, 10)}`;
+        }
+      });
+    }
+  } catch (e) {}
+  if (showToast) toast("Checked Downloads release assets");
 }
 
 // --- CONTINUOUS 30s & FOCUS AUTO-SYNC ---

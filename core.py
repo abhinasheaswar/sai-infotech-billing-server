@@ -131,11 +131,21 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
+    s_hash = str(stored_hash or "").strip()
+    pwd = str(password or "")
+    if not s_hash:
+        return False
+    if s_hash.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            import bcrypt
+            return bcrypt.checkpw(pwd.encode("utf-8"), s_hash.encode("utf-8"))
+        except Exception:
+            return False
     try:
-        algo, iters_s, salt, expected = str(stored_hash).split("$", 3)
+        algo, iters_s, salt, expected = s_hash.split("$", 3)
         if algo != "pbkdf2_sha256":
             return False
-        dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), int(iters_s)).hex()
+        dk = hashlib.pbkdf2_hmac("sha256", pwd.encode("utf-8"), salt.encode("utf-8"), int(iters_s)).hex()
         return hmac.compare_digest(dk, expected)
     except Exception:
         return False
@@ -485,11 +495,14 @@ def init_db(force: bool = False):
         _ensure_column(db, "invoices", "paid_amount", "DOUBLE PRECISION DEFAULT 0", "REAL DEFAULT 0")
         _ensure_column(db, "invoices", "payment_status", "TEXT DEFAULT 'PAID'", "TEXT DEFAULT 'PAID'")
         _ensure_column(db, "invoices", "status", "TEXT DEFAULT 'ACTIVE'", "TEXT DEFAULT 'ACTIVE'")
+        _ensure_column(db, "invoices", "created_by_username", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
+        _ensure_column(db, "invoices", "created_by_name", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
         _ensure_column(db, "invoice_payments", "reference", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
         _ensure_column(db, "company_settings", "logo_base64", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
         _ensure_column(db, "app_users", "full_name", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
         _ensure_column(db, "app_users", "is_active", "BOOLEAN DEFAULT TRUE", "INTEGER DEFAULT 1")
         _ensure_column(db, "app_users", "last_login_at", "TEXT DEFAULT ''", "TEXT DEFAULT ''")
+        _ensure_column(db, "app_users", "status", "TEXT DEFAULT 'approved'", "TEXT DEFAULT 'approved'")
 
         # Seed default company settings row (id=1)
         db.execute(
@@ -508,11 +521,22 @@ def init_db(force: bool = False):
             ),
         )
 
-        # Seed default admin user if not already present
+        # Seed default admin & staff accounts if not already present
+        act_true = True if db.kind == "postgres" else 1
         db.execute(
-            "INSERT INTO app_users(username, password_hash, role) VALUES(?, ?, ?) ON CONFLICT(username) DO NOTHING",
-            (DEFAULT_ADMIN_USER, DEFAULT_ADMIN_HASH, "admin"),
+            "INSERT INTO app_users(username, password_hash, role, full_name, status, is_active) VALUES(?, ?, ?, ?, 'approved', ?) ON CONFLICT(username) DO NOTHING",
+            (DEFAULT_ADMIN_USER, DEFAULT_ADMIN_HASH, "admin", "SAI INFOTECH", act_true),
         )
+        for s_uname, s_name, s_pw in (
+            ("sai_akhil", "Akhil", "sai_akhil"),
+            ("sai_roshan", "Roshan", "sai_roshan"),
+        ):
+            ex_s = db.fetchone("SELECT id FROM app_users WHERE LOWER(username) = LOWER(?)", (s_uname,))
+            if not ex_s:
+                db.execute(
+                    "INSERT INTO app_users(username, password_hash, role, full_name, status, is_active) VALUES(?, ?, 'staff', ?, 'approved', ?) ON CONFLICT(username) DO NOTHING",
+                    (s_uname, hash_password(s_pw), s_name, act_true),
+                )
         db.commit()
         _SCHEMA_READY = True
     finally:
@@ -720,7 +744,7 @@ def _format_quotation_row(row: dict) -> dict:
     return out
 
 
-def _save_invoice_record(db: DBAdapter, payload: dict, from_sync: bool = False) -> dict:
+def _save_invoice_record(db: DBAdapter, payload: dict, from_sync: bool = False, auth_identity: dict = None) -> dict:
     settings = get_company_settings(db)
     inv_no = str(payload.get("invoice_no") or "").strip() or _next_doc_no(
         db, "invoices", "invoice_no", settings.get("invoice_prefix") or "INV-2026-"
@@ -833,19 +857,41 @@ def _save_invoice_record(db: DBAdapter, payload: dict, from_sync: bool = False) 
                         (new_qty, stock["id"]),
                     )
 
+    created_by_user = str(payload.get("created_by_username") or "").strip()
+    created_by_name = str(payload.get("created_by_name") or "").strip()
+    if not created_by_user and auth_identity and not from_sync:
+        sess_u = str(auth_identity.get("username") or "").strip()
+        if sess_u and sess_u != "api_key":
+            created_by_user = sess_u
+            u_row = db.fetchone("SELECT username, full_name FROM app_users WHERE LOWER(username) = LOWER(?)", (sess_u,))
+            if u_row:
+                created_by_user = str(u_row.get("username") or sess_u)
+                created_by_name = str(u_row.get("full_name") or "").strip() or (
+                    "SAI INFOTECH" if normalize_username(created_by_user) == DEFAULT_ADMIN_USER else created_by_user
+                )
+            elif normalize_username(sess_u) == DEFAULT_ADMIN_USER:
+                created_by_name = "SAI INFOTECH"
+    if created_by_user and not created_by_name:
+        created_by_name = "SAI INFOTECH" if normalize_username(created_by_user) == DEFAULT_ADMIN_USER else created_by_user
+
     if existing:
         db.execute(
             """UPDATE invoices SET
                 invoice_date=?, customer=?, customer_address=?, customer_phone=?, customer_gstin=?,
                 bill_type=?, payment_mode=?, subtotal=?, gst=?, total=?, notes=?, items=?,
                 tax_rate=?, tax_mode=?, discount_pct=?, discount_amount=?,
-                paid_amount=?, payment_status=?, status=?, updated_at=CURRENT_TIMESTAMP
+                paid_amount=?, payment_status=?, status=?,
+                created_by_username=CASE WHEN ?<>'' THEN ? ELSE created_by_username END,
+                created_by_name=CASE WHEN ?<>'' THEN ? ELSE created_by_name END,
+                updated_at=CURRENT_TIMESTAMP
                WHERE invoice_no=?""",
             (
                 inv_date, customer, cust_addr, cust_phone, cust_gstin,
                 bill_type, payment_mode, subtotal, gst, total, notes, items_json,
                 tax_rate, tax_mode, discount_pct, discount_amount,
-                paid_amount, pay_status, inv_status, inv_no,
+                paid_amount, pay_status, inv_status,
+                created_by_user, created_by_user, created_by_name, created_by_name,
+                inv_no,
             ),
         )
     else:
@@ -853,12 +899,14 @@ def _save_invoice_record(db: DBAdapter, payload: dict, from_sync: bool = False) 
             """INSERT INTO invoices(
                 invoice_no, invoice_date, customer, customer_address, customer_phone, customer_gstin,
                 bill_type, payment_mode, subtotal, gst, total, notes, items,
-                tax_rate, tax_mode, discount_pct, discount_amount, paid_amount, payment_status, status, updated_at
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
+                tax_rate, tax_mode, discount_pct, discount_amount, paid_amount, payment_status, status,
+                created_by_username, created_by_name, updated_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
             (
                 inv_no, inv_date, customer, cust_addr, cust_phone, cust_gstin,
                 bill_type, payment_mode, subtotal, gst, total, notes, items_json,
                 tax_rate, tax_mode, discount_pct, discount_amount, paid_amount, pay_status, inv_status,
+                created_by_user, created_by_name,
             ),
         )
         if not from_sync and paid_amount > 0:
@@ -1004,16 +1052,91 @@ def _check_auth(headers: dict, query: dict) -> bool:
 def _format_user_row(row: dict) -> dict:
     active = row.get("is_active")
     is_act = True if active is None else bool(active)
+    status = str(row.get("status") or ("approved" if is_act else "pending")).strip().lower()
     return {
         "id": int(row["id"]),
         "username": str(row.get("username") or ""),
         "full_name": str(row.get("full_name") or ""),
         "role": str(row.get("role") or "staff").lower(),
+        "status": status,
         "is_active": is_act,
         "created_at": str(row.get("created_at") or ""),
         "updated_at": str(row.get("updated_at") or ""),
         "last_login_at": str(row.get("last_login_at") or ""),
     }
+
+
+def _dmy_sort_key(dstr: str) -> str:
+    parts = normalize_date_dmy(dstr or "").split("-")
+    if len(parts) == 3:
+        return f"{parts[2]}-{parts[1]}-{parts[0]}"
+    return ""
+
+
+def _compute_staff_billing_summary(db: DBAdapter) -> list:
+    users = db.fetchall("SELECT id, username, full_name, role, status, is_active FROM app_users ORDER BY id ASC")
+    by_user = {}
+    for u in users:
+        uname = str(u.get("username") or "").strip()
+        if not uname:
+            continue
+        key = uname.lower()
+        st = str(u.get("status") or ("approved" if u.get("is_active") else "pending")).strip().lower()
+        if st != "approved":
+            continue
+        disp = str(u.get("full_name") or "").strip() or ("SAI INFOTECH" if normalize_username(uname) == DEFAULT_ADMIN_USER else uname)
+        by_user[key] = {
+            "username": uname,
+            "full_name": disp,
+            "role": str(u.get("role") or "staff").lower(),
+            "total_bills": 0,
+            "total_amount": 0.0,
+            "latest_invoice_date": "",
+            "latest_invoice_no": "",
+            "_latest_sort": "",
+            "_latest_id": 0,
+        }
+
+    invs = db.fetchall("SELECT id, invoice_no, invoice_date, total, status, notes, created_by_username, created_by_name FROM invoices ORDER BY id ASC")
+    for inv in invs:
+        notes_up = str(inv.get("notes") or "").upper()
+        st_up = str(inv.get("status") or "ACTIVE").upper()
+        if st_up == "CANCELLED" or "[CANCELLED]" in notes_up:
+            continue
+        cu = str(inv.get("created_by_username") or "").strip() or DEFAULT_ADMIN_USER
+        cn = str(inv.get("created_by_name") or "").strip() or cu
+        key = cu.lower()
+        if key not in by_user:
+            by_user[key] = {
+                "username": cu,
+                "full_name": cn,
+                "role": "admin" if normalize_username(cu) == DEFAULT_ADMIN_USER else "staff",
+                "total_bills": 0,
+                "total_amount": 0.0,
+                "latest_invoice_date": "",
+                "latest_invoice_no": "",
+                "_latest_sort": "",
+                "_latest_id": 0,
+            }
+        entry = by_user[key]
+        entry["total_bills"] += 1
+        entry["total_amount"] = round(entry["total_amount"] + float(inv.get("total") or 0), 2)
+        dmy = normalize_date_dmy(inv.get("invoice_date") or "")
+        skey = _dmy_sort_key(dmy)
+        iid = int(inv.get("id") or 0)
+        if (skey, iid) >= (entry["_latest_sort"], entry["_latest_id"]):
+            entry["_latest_sort"] = skey
+            entry["_latest_id"] = iid
+            entry["latest_invoice_date"] = dmy
+            entry["latest_invoice_no"] = str(inv.get("invoice_no") or "")
+
+    out = []
+    for v in by_user.values():
+        v.pop("_latest_sort", None)
+        v.pop("_latest_id", None)
+        out.append(v)
+    out.sort(key=lambda x: (-x["total_bills"], x["full_name"].lower()))
+    return out
 
 
 def handle_api_request(method: str, path: str, query_string: str = "", body_bytes: bytes = b"", headers: dict = None):
@@ -1060,24 +1183,69 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             "server_time": datetime.now().isoformat(timespec="seconds"),
         })
 
-    # Login endpoint (public) — case & space-tolerant username normalization, exact password check
+    # Public Self-Registration (Create User / Staff Request -> pending admin approval)
+    if path == "/api/auth/register" and method == "POST":
+        try:
+            body_json = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
+        except Exception:
+            return json_resp({"ok": False, "error": "Invalid JSON body."}, status=400)
+        full_name = str(body_json.get("full_name") or "").strip()
+        raw_user = str(body_json.get("username") or "").strip()
+        uname = raw_user.lower().replace(" ", "")
+        password = str(body_json.get("password") or "")
+        if not full_name:
+            return json_resp({"ok": False, "error": "Full Name is required."}, status=400)
+        if not re.match(r"^sai_[a-z0-9_]{2,}$", uname):
+            return json_resp({"ok": False, "error": "Username must follow sai_<name> format (e.g. sai_kiran)."}, status=400)
+        if len(password) < 4:
+            return json_resp({"ok": False, "error": "Password must be at least 4 characters."}, status=400)
+        db_reg = DBAdapter(direct=False)
+        try:
+            existing_users = db_reg.fetchall("SELECT id, username FROM app_users")
+            if any(normalize_username(u["username"]) == normalize_username(uname) for u in existing_users):
+                return json_resp({"ok": False, "error": f"Username '{uname}' already exists."}, status=409)
+            pw_hash = hash_password(password)
+            inact_val = False if db_reg.kind == "postgres" else 0
+            db_reg.execute(
+                "INSERT INTO app_users(username, password_hash, role, full_name, status, is_active) VALUES(?, ?, 'staff', ?, 'pending', ?)",
+                (uname, pw_hash, full_name, inact_val),
+            )
+            db_reg.commit()
+            created = db_reg.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE username = ?", (uname,))
+            return json_resp({
+                "ok": True,
+                "message": "Account request submitted. Account pending Admin approval. Please contact SAI INFOTECH.",
+                "user": _format_user_row(created),
+            }, status=201)
+        finally:
+            db_reg.close()
+
+    # Login endpoint (public) — supports pbkdf2_sha256 & bcrypt, both 'SAI INFOTECH' and 'saiinfotech', and blocks status != 'approved'
     if path == "/api/auth/login" and method == "POST":
         try:
             body_json = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
         except Exception:
             return json_resp({"ok": False, "error": "Invalid JSON body."}, status=400)
-        username = normalize_username(body_json.get("username") or "")
+        raw_user_in = str(body_json.get("username") or "").strip()
+        username = normalize_username(raw_user_in)
         password = str(body_json.get("password") or "")
         if not username or not password:
             return json_resp({"ok": False, "error": "Username and password are required."}, status=400)
         db_auth = DBAdapter(direct=False)
+        user = None
         try:
-            users = db_auth.fetchall("SELECT id, username, password_hash, role, full_name, is_active FROM app_users")
-            user = next((u for u in users if normalize_username(u["username"]) == username), None)
-            if user and verify_password(password, user["password_hash"]):
+            users = db_auth.fetchall("SELECT id, username, password_hash, role, full_name, is_active, status FROM app_users ORDER BY id ASC")
+            exact = [u for u in users if str(u.get("username") or "").strip().lower() == raw_user_in.lower()]
+            normed = [u for u in users if normalize_username(u.get("username") or "") == username and u not in exact]
+            candidates = exact + normed
+            user = next((u for u in candidates if verify_password(password, u.get("password_hash") or "")), None)
+            if user:
+                st = str(user.get("status") or ("approved" if user.get("is_active", True) else "pending")).strip().lower()
+                if st != "approved":
+                    return json_resp({"ok": False, "error": "Account pending Admin approval. Please contact SAI INFOTECH."}, status=403)
                 active = user.get("is_active")
                 if active is not None and not bool(active):
-                    return json_resp({"ok": False, "error": "Account is disabled. Contact Administrator."}, status=403)
+                    return json_resp({"ok": False, "error": "Account pending Admin approval. Please contact SAI INFOTECH."}, status=403)
                 try:
                     db_auth.execute(
                         "UPDATE app_users SET last_login_at = ? WHERE id = ?",
@@ -1088,22 +1256,37 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
                     pass
         finally:
             db_auth.close()
-        if not user or not verify_password(password, user["password_hash"]):
+        if not user:
             return json_resp({"ok": False, "error": "Invalid username or password."}, status=401)
-        role = str(user.get("role") or "admin").lower()
+        role = str(user.get("role") or "staff").lower()
+        full_name = str(user.get("full_name") or "").strip() or ("SAI INFOTECH" if role == "admin" else user["username"])
         token = create_auth_token(user["username"], role)
         return json_resp({
             "ok": True,
             "token": token,
             "username": user["username"],
             "role": role,
-            "full_name": str(user.get("full_name") or ""),
+            "full_name": full_name,
         })
 
     if path == "/api/auth/me" and method == "GET":
         info = _auth_identity(headers_lc, query)
         if not info:
             return json_resp({"ok": False, "error": "Not signed in."}, status=401)
+        db_me = DBAdapter(direct=False)
+        try:
+            u_row = db_me.fetchone("SELECT username, full_name, role, status, is_active FROM app_users WHERE LOWER(username) = LOWER(?)", (info["username"],))
+            if u_row:
+                st = str(u_row.get("status") or ("approved" if u_row.get("is_active", True) else "pending")).lower()
+                if st != "approved" or (u_row.get("is_active") is not None and not bool(u_row.get("is_active"))):
+                    return json_resp({"ok": False, "error": "Account pending Admin approval. Please contact SAI INFOTECH."}, status=403)
+                info = {
+                    "username": str(u_row.get("username") or info["username"]),
+                    "role": str(u_row.get("role") or info["role"]).lower(),
+                    "full_name": str(u_row.get("full_name") or "").strip(),
+                }
+        finally:
+            db_me.close()
         return json_resp({"ok": True, **info})
 
     # Generic QR PNG generator for product barcode/QR labels
@@ -1155,12 +1338,25 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
     try:
         # ---------- USER MANAGEMENT ----------
         if path == "/api/users" and method == "GET":
-            rows = db.fetchall("SELECT id, username, full_name, role, is_active, created_at, updated_at, last_login_at FROM app_users ORDER BY id ASC")
+            rows = db.fetchall("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users ORDER BY id ASC")
             is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
+            cur_u = str((auth_identity or {}).get("username") or "")
+            cur_low = normalize_username(cur_u)
+            if is_admin:
+                formatted_users = [_format_user_row(r) for r in rows]
+                pending_count = sum(1 for u in formatted_users if u.get("status") == "pending")
+                staff_summary = _compute_staff_billing_summary(db)
+            else:
+                # Non-admin staff ONLY see their own user record — never other staff/admin users
+                formatted_users = [_format_user_row(r) for r in rows if normalize_username(r.get("username") or "") == cur_low]
+                pending_count = 0
+                staff_summary = []
             return json_resp({
                 "ok": True,
-                "users": [_format_user_row(r) for r in rows],
-                "current_user": (auth_identity or {}).get("username", ""),
+                "users": formatted_users,
+                "pending_count": pending_count,
+                "staff_billing": staff_summary,
+                "current_user": cur_u,
                 "current_role": str((auth_identity or {}).get("role") or "staff").lower(),
                 "can_manage": is_admin,
             })
@@ -1169,41 +1365,108 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             if str((auth_identity or {}).get("role") or "").lower() != "admin":
                 return json_resp({"ok": False, "error": "Admin privileges required to add users."}, status=403)
             raw_user = str(payload.get("username") or "").strip()
-            uname = normalize_username(raw_user)
+            uname = raw_user.lower().replace(" ", "")
             password = str(payload.get("password") or "")
             full_name = str(payload.get("full_name") or "").strip()
             role = str(payload.get("role") or "staff").strip().lower()
-            if role not in ("admin", "staff", "cashier", "viewer"):
+            if role not in ("admin", "staff"):
                 role = "staff"
             if len(uname) < 3 or not re.match(r"^[a-z0-9._-]+$", uname):
-                raise ValueError("Username must be at least 3 characters (letters, numbers, ., _, - only).")
+                raise ValueError("Username must be at least 3 characters (letters, numbers, ., _, - only; e.g. sai_kiran).")
             if len(password) < 4:
                 raise ValueError("Password must be at least 4 characters.")
             existing_users = db.fetchall("SELECT id, username FROM app_users")
-            if any(normalize_username(u["username"]) == uname for u in existing_users):
+            if any(normalize_username(u["username"]) == normalize_username(uname) for u in existing_users):
                 raise ValueError(f"Username '{uname}' already exists.")
-            is_act = payload.get("is_active", True)
+            status_val = str(payload.get("status") or "approved").strip().lower()
+            if status_val not in ("approved", "pending", "rejected"):
+                status_val = "approved"
+            is_act = payload.get("is_active", status_val == "approved")
             act_val = bool(is_act) if db.kind == "postgres" else (1 if bool(is_act) else 0)
             pw_hash = hash_password(password)
             db.execute(
-                "INSERT INTO app_users(username, password_hash, role, full_name, is_active) VALUES(?,?,?,?,?)",
-                (uname, pw_hash, role, full_name, act_val),
+                "INSERT INTO app_users(username, password_hash, role, full_name, status, is_active) VALUES(?,?,?,?,?,?)",
+                (uname, pw_hash, role, full_name, status_val, act_val),
             )
             db.commit()
-            created = db.fetchone("SELECT id, username, full_name, role, is_active, created_at, updated_at, last_login_at FROM app_users WHERE username = ?", (uname,))
+            created = db.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE username = ?", (uname,))
             return json_resp({"ok": True, "user": _format_user_row(created)}, status=201)
 
-        if path.startswith("/api/users/") and path.endswith("/password") and method == "POST":
-            uid_s = path[len("/api/users/"):-len("/password")].strip("/")
+        if path == "/api/auth/change-password" and method == "POST":
+            sess_u = str((auth_identity or {}).get("username") or "").strip()
+            is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
+            req_target = str(payload.get("username") or sess_u).strip()
+            if not is_admin and normalize_username(req_target) != normalize_username(sess_u):
+                return json_resp({"ok": False, "error": "Forbidden: Staff can only change their own password."}, status=403)
+            all_u = db.fetchall("SELECT id, username, password_hash, role FROM app_users ORDER BY id ASC")
+            target = next((u for u in all_u if str(u.get("username") or "").strip().lower() == req_target.lower()), None)
+            if not target:
+                target = next((u for u in all_u if normalize_username(u.get("username") or "") == normalize_username(req_target)), None)
+            if not target:
+                return json_resp({"ok": False, "error": "User not found."}, status=404)
+            if not is_admin:
+                cur_pw = str(payload.get("current_password") or "")
+                if not verify_password(cur_pw, target["password_hash"]):
+                    return json_resp({"ok": False, "error": "Current password is incorrect."}, status=400)
+            new_pw = str(payload.get("new_password") or payload.get("password") or "")
+            if len(new_pw) < 4:
+                raise ValueError("New password must be at least 4 characters.")
+            db.execute(
+                "UPDATE app_users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (hash_password(new_pw), target["id"]),
+            )
+            db.commit()
+            return json_resp({"ok": True})
+
+        if path.startswith("/api/users/") and path.endswith("/approve") and method == "POST":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Admin privileges required."}, status=403)
+            uid_s = path[len("/api/users/"):-len("/approve")].strip("/")
             if not uid_s.isdigit():
                 return json_resp({"ok": False, "error": "Invalid user id."}, status=400)
-            target = db.fetchone("SELECT id, username, password_hash, role FROM app_users WHERE id = ?", (int(uid_s),))
+            act_val = True if db.kind == "postgres" else 1
+            db.execute(
+                "UPDATE app_users SET status='approved', is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (act_val, int(uid_s)),
+            )
+            db.commit()
+            updated = db.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE id = ?", (int(uid_s),))
+            if not updated:
+                return json_resp({"ok": False, "error": "User not found."}, status=404)
+            return json_resp({"ok": True, "user": _format_user_row(updated)})
+
+        if path.startswith("/api/users/") and path.endswith("/reject") and method == "POST":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Admin privileges required."}, status=403)
+            uid_s = path[len("/api/users/"):-len("/reject")].strip("/")
+            if not uid_s.isdigit():
+                return json_resp({"ok": False, "error": "Invalid user id."}, status=400)
+            inact_val = False if db.kind == "postgres" else 0
+            db.execute(
+                "UPDATE app_users SET status='rejected', is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (inact_val, int(uid_s)),
+            )
+            db.commit()
+            updated = db.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE id = ?", (int(uid_s),))
+            if not updated:
+                return json_resp({"ok": False, "error": "User not found."}, status=404)
+            return json_resp({"ok": True, "user": _format_user_row(updated)})
+
+        if path.startswith("/api/users/") and path.endswith("/password") and method == "POST":
+            ident = path[len("/api/users/"):-len("/password")].strip("/")
+            if ident.isdigit():
+                target = db.fetchone("SELECT id, username, password_hash, role FROM app_users WHERE id = ?", (int(ident),))
+            else:
+                all_u = db.fetchall("SELECT id, username, password_hash, role FROM app_users ORDER BY id ASC")
+                target = next((u for u in all_u if str(u.get("username") or "").strip().lower() == ident.lower()), None)
+                if not target:
+                    target = next((u for u in all_u if normalize_username(u.get("username") or "") == normalize_username(ident)), None)
             if not target:
                 return json_resp({"ok": False, "error": "User not found."}, status=404)
             is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
             is_self = normalize_username(target["username"]) == normalize_username((auth_identity or {}).get("username") or "")
             if not is_admin and not is_self:
-                return json_resp({"ok": False, "error": "Only administrators can reset another user's password."}, status=403)
+                return json_resp({"ok": False, "error": "Forbidden: Staff can only change their own password."}, status=403)
             if not is_admin:
                 cur_pw = str(payload.get("current_password") or "")
                 if not verify_password(cur_pw, target["password_hash"]):
@@ -1224,20 +1487,24 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             uid_s = path[len("/api/users/"):].strip("/")
             if not uid_s.isdigit():
                 return json_resp({"ok": False, "error": "Invalid user id."}, status=400)
-            target = db.fetchone("SELECT id, username, full_name, role, is_active FROM app_users WHERE id = ?", (int(uid_s),))
+            target = db.fetchone("SELECT id, username, full_name, role, status, is_active FROM app_users WHERE id = ?", (int(uid_s),))
             if not target:
                 return json_resp({"ok": False, "error": "User not found."}, status=404)
             t_norm = normalize_username(target["username"])
             cur_norm = normalize_username((auth_identity or {}).get("username") or "")
             role = str(payload.get("role") or target.get("role") or "staff").strip().lower()
-            if role not in ("admin", "staff", "cashier", "viewer"):
+            if role not in ("admin", "staff"):
                 role = "staff"
             full_name = str(payload.get("full_name") if "full_name" in payload else (target.get("full_name") or "")).strip()
-            is_act_bool = bool(payload.get("is_active")) if "is_active" in payload else (True if target.get("is_active") is None else bool(target.get("is_active")))
+            status_val = str(payload.get("status") if "status" in payload else (target.get("status") or "approved")).strip().lower()
+            if status_val not in ("approved", "pending", "rejected"):
+                status_val = "approved"
+            is_act_bool = bool(payload.get("is_active")) if "is_active" in payload else (status_val == "approved" if "status" in payload else (True if target.get("is_active") is None else bool(target.get("is_active"))))
             if t_norm == DEFAULT_ADMIN_USER:
                 role = "admin"
+                status_val = "approved"
                 is_act_bool = True
-            if t_norm == cur_norm and (not is_act_bool or role != "admin"):
+            if t_norm == cur_norm and (not is_act_bool or role != "admin" or status_val != "approved"):
                 raise ValueError("You cannot disable or demote your own currently signed-in account.")
             act_val = is_act_bool if db.kind == "postgres" else (1 if is_act_bool else 0)
             new_pw = str(payload.get("password") or "")
@@ -1245,16 +1512,16 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
                 if len(new_pw) < 4:
                     raise ValueError("Password must be at least 4 characters.")
                 db.execute(
-                    "UPDATE app_users SET full_name=?, role=?, is_active=?, password_hash=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (full_name, role, act_val, hash_password(new_pw), target["id"]),
+                    "UPDATE app_users SET full_name=?, role=?, status=?, is_active=?, password_hash=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (full_name, role, status_val, act_val, hash_password(new_pw), target["id"]),
                 )
             else:
                 db.execute(
-                    "UPDATE app_users SET full_name=?, role=?, is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (full_name, role, act_val, target["id"]),
+                    "UPDATE app_users SET full_name=?, role=?, status=?, is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (full_name, role, status_val, act_val, target["id"]),
                 )
             db.commit()
-            updated = db.fetchone("SELECT id, username, full_name, role, is_active, created_at, updated_at, last_login_at FROM app_users WHERE id = ?", (target["id"],))
+            updated = db.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE id = ?", (target["id"],))
             return json_resp({"ok": True, "user": _format_user_row(updated)})
 
         if path.startswith("/api/users/") and method == "DELETE":
@@ -1390,6 +1657,19 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             prod_count = db.fetchone("SELECT COUNT(*) AS c FROM products")["c"]
             low_stock = db.fetchone("SELECT COUNT(*) AS c FROM inventory WHERE stock_qty <= reorder_level")["c"]
 
+            is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
+            pending_users_cnt = 0
+            staff_billing = []
+            if is_admin:
+                try:
+                    pending_users_cnt = sum(
+                        1 for r in db.fetchall("SELECT status, is_active FROM app_users")
+                        if str(r.get("status") or ("approved" if r.get("is_active") else "pending")).strip().lower() == "pending"
+                    )
+                    staff_billing = _compute_staff_billing_summary(db)
+                except Exception:
+                    pass
+
             return json_resp({
                 "ok": True,
                 "company": get_company_settings(db),
@@ -1411,7 +1691,14 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
                 "to_pay": round(to_pay, 2),
                 "low_stock_count": int(low_stock),
                 "total_expenses": round(float(total_expenses or 0), 2),
+                "pending_users_count": pending_users_cnt,
+                "staff_billing": staff_billing,
             })
+
+        if path == "/api/reports/staff-billing" and method == "GET":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Admin privileges required for Staff Billing Summary."}, status=403)
+            return json_resp({"ok": True, "staff_billing": _compute_staff_billing_summary(db)})
 
         # ---------- CUSTOMERS ----------
         if path == "/api/customers" and method == "GET":
@@ -1746,7 +2033,7 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             return json_resp({"ok": True, "invoices": formatted})
 
         if path == "/api/invoices" and method == "POST":
-            saved = _save_invoice_record(db, payload, from_sync=False)
+            saved = _save_invoice_record(db, payload, from_sync=False, auth_identity=auth_identity)
             db.commit()
             return json_resp({"ok": True, "invoice": saved}, status=201)
 
