@@ -1,9 +1,15 @@
+<<<<<<< HEAD
 # Secrets & Neon local config (NEVER commit)
+=======
+__pycache__/
+*.pyc
+>>>>>>> 821032836ec8a0869c06920bd9a93203ef64c85c
 .env
 .env.local
 .env.*.local
 .neon
 *.db
+<<<<<<< HEAD
 
 # Python & PyInstaller build outputs (dist/ EXEs may bundle local .env.local)
 __pycache__/
@@ -27,3 +33,11 @@ android_app/*.iml
 .vercel/
 .DS_Store
 Thumbs.db
+=======
+.venv/
+venv/
+.vercel/
+.neon
+node_modules/
+.env.local
+>>>>>>> 821032836ec8a0869c06920bd9a93203ef64c85c
