@@ -75,10 +75,6 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     --green-soft-bg: #DCFCE7;
     --green-soft-fg: #166534;
     --seg-bg: #1A365D;
-    --wip-bg: linear-gradient(90deg, #FFF7ED 0%, #EFF6FF 100%);
-    --wip-bd: #FDBA74;
-    --wip-txt: #1A365D;
-    --wip-sub: #475569;
     --bill-navy: #1F4E79;
     --bill-brown: #8B5A2B;
     --bill-border: #C5CED6;
@@ -121,10 +117,6 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     --green-soft-bg: #143825;
     --green-soft-fg: #86EFAC;
     --seg-bg: #1E293B;
-    --wip-bg: linear-gradient(90deg, #312214 0%, #1D2B42 100%);
-    --wip-bd: #92400E;
-    --wip-txt: #FDE68A;
-    --wip-sub: #CBD5E1;
   }
   html.theme-hc, body.theme-hc {
     --bg: #000000;
@@ -254,22 +246,6 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   .main-content { flex: 1; min-width: 0; padding: 18px 22px; max-width: 1220px; margin: 0 auto; width: 100%; }
-  .wip-banner {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    background: var(--wip-bg); border: 1px solid var(--wip-bd); border-radius: 14px;
-    padding: 10px 16px; margin-bottom: 16px; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
-  }
-  .wip-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .wip-pill {
-    background: var(--orange); color: #fff; font-size: 10px; font-weight: 800;
-    padding: 3px 9px; border-radius: 999px; letter-spacing: 0.6px; text-transform: uppercase;
-  }
-  .wip-title { font-size: 13px; font-weight: 800; color: var(--wip-txt); }
-  .wip-sub { font-size: 12px; color: var(--wip-sub); font-weight: 500; }
-  .wip-ver {
-    font-size: 11px; font-weight: 700; color: var(--date-fg); background: var(--date-bg);
-    padding: 4px 10px; border-radius: 10px; white-space: nowrap;
-  }
 
   .bottom-bar {
     display: none; position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
@@ -577,11 +553,19 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
         <div class="field-wrap">
           <label class="field-lbl">Password * (min 6 chars, letter + number/symbol)</label>
-          <input id="reg-pass" type="password" placeholder="e.g. Staff@123">
+          <div class="input-icon-box">
+            <span class="ico-l">🔒</span>
+            <input id="reg-pass" type="password" placeholder="e.g. Staff@123">
+            <button type="button" class="ico-r" onclick="toggleInputEye('reg-pass')">👁</button>
+          </div>
         </div>
         <div class="field-wrap">
           <label class="field-lbl">Confirm Password *</label>
-          <input id="reg-pass2" type="password" placeholder="Confirm password" onkeydown="if(event.key==='Enter')submitRegister()">
+          <div class="input-icon-box">
+            <span class="ico-l">🔒</span>
+            <input id="reg-pass2" type="password" placeholder="Confirm password" onkeydown="if(event.key==='Enter')submitRegister()">
+            <button type="button" class="ico-r" onclick="toggleInputEye('reg-pass2')">👁</button>
+          </div>
         </div>
         <div class="err-pill" id="reg-err"></div>
         <button type="button" class="btn btn-orange btn-lg btn-block" onclick="submitRegister()">Request Approval</button>
@@ -638,18 +622,6 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   </aside>
 
   <main class="main-content">
-    <!-- UNDER PROGRESS BANNER -->
-    <div class="wip-banner" id="wip-banner">
-      <div class="wip-left">
-        <span class="wip-pill">🚧 UNDER PROGRESS</span>
-        <div>
-          <span class="wip-title">Website Portal Under Active Development</span>
-          <span class="wip-sub"> — Synced with Desktop EXE &amp; Cloud Neon DB; extra web modules &amp; reports are being rolled out.</span>
-        </div>
-      </div>
-      <span class="wip-ver">Desktop EXE UI Match • v1.0.0</span>
-    </div>
-
     <!-- SECTION: HOME (DASHBOARD) -->
     <section id="sec-home" class="section-page active">
       <div id="low-stock-banner" class="low-alert-card" onclick="switchSection('products', {lowOnly:true})">
@@ -1428,8 +1400,12 @@ function toggleLoginMode(registerMode) {
     setTimeout(() => document.getElementById("reg-name")?.focus(), 60);
   }
 }
+function toggleInputEye(id) {
+  const inp = document.getElementById(id);
+  if (inp) inp.type = inp.type === "password" ? "text" : "password";
+}
 function validatePasswordPolicyJs(pwd) {
-  const s = String(pwd || "");
+  const s = String(pwd || "").trim();
   if (s.length < 6) return "Password must be at least 6 characters long.";
   if (/\s/.test(s)) return "Password cannot contain spaces or whitespace.";
   if (!/[A-Za-z]/.test(s) || !/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(s)) {
@@ -1440,8 +1416,8 @@ function validatePasswordPolicyJs(pwd) {
 async function submitRegister() {
   const fullName = (document.getElementById("reg-name")?.value || "").trim();
   const uname = (document.getElementById("reg-user")?.value || "").trim().toLowerCase().replace(/\s+/g, "");
-  const p1 = document.getElementById("reg-pass")?.value || "";
-  const p2 = document.getElementById("reg-pass2")?.value || "";
+  const p1 = (document.getElementById("reg-pass")?.value || "").trim();
+  const p2 = (document.getElementById("reg-pass2")?.value || "").trim();
   const errEl = document.getElementById("reg-err");
   errEl.style.display = "none";
   if (!fullName) { errEl.textContent = "Full Name is required."; errEl.style.display = "block"; return; }
@@ -1487,12 +1463,11 @@ function hideLogin() {
   document.getElementById("login-pass").value = "";
 }
 function toggleLoginPw() {
-  const inp = document.getElementById("login-pass");
-  inp.type = inp.type === "password" ? "text" : "password";
+  toggleInputEye("login-pass");
 }
 async function submitLogin() {
   const u = document.getElementById("login-user").value.trim();
-  const p = document.getElementById("login-pass").value;
+  const p = (document.getElementById("login-pass").value || "").trim();
   const keep = document.getElementById("login-remember").checked;
   const err = document.getElementById("login-err");
   if (!u || !p) { err.textContent = "Enter username and password."; err.style.display = "block"; return; }
@@ -3746,12 +3721,15 @@ function renderUsersList() {
   const pendingList = ALL_USERS.filter(u => (u.status || "approved") === "pending");
   const activeCnt = ALL_USERS.filter(u => (u.status || "approved") === "approved" && u.is_active).length;
   const pendCnt = pendingList.length;
+  const adminCnt = ALL_USERS.filter(u => (u.role || "staff") === "admin").length;
+  const staffCnt = ALL_USERS.length - adminCnt;
   PENDING_USERS_COUNT = pendCnt;
   document.getElementById("u-kpi-total").textContent = String(ALL_USERS.length);
   document.getElementById("u-kpi-active").textContent = String(activeCnt);
   const pkEl = document.getElementById("u-kpi-pending");
   if (pkEl) pkEl.textContent = String(pendCnt);
-  document.getElementById("u-kpi-staff").textContent = String(ALL_USERS.length);
+  document.getElementById("u-kpi-staff").textContent = `${staffCnt} / ${adminCnt}`;
+  refreshUserBadges();
 
   const pBan = document.getElementById("pending-users-banner");
   const pWrap = document.getElementById("pending-users-wrap");
@@ -3827,52 +3805,75 @@ async function approveUser(uid) {
   try {
     await api(`/api/users/${uid}/approve`, { method: "POST" });
     toast("✓ User approved");
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
 }
 async function rejectUser(uid) {
   try {
     await api(`/api/users/${uid}/reject`, { method: "POST" });
     toast("User rejected");
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
+}
+let _umUserEdited = false;
+function onUmNameInput(val) {
+  if (_umUserEdited) return;
+  const slug = String(val || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const uEl = document.getElementById("um-user");
+  if (uEl && !uEl.disabled) uEl.value = slug ? ("sai_" + slug) : "";
 }
 function openUserModal(u = null) {
   if (!CAN_MANAGE_USERS) { toast("Admin privileges required."); return; }
+  _umUserEdited = !!u;
+  const isPrim = u && String(u.username || "").toLowerCase().replace(/\s+/g, "") === "saiinfotech";
+  const curSt = (u ? (u.status || (u.is_active ? "approved" : "pending")) : "approved").toLowerCase();
   document.getElementById("picker-body").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <h3 class="section-title" style="margin:0;">${u ? 'Edit User' : 'Create Staff / User'}</h3>
       <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
     </div>
     <div class="grid-2">
-      <div class="field-wrap"><label class="field-lbl">Username *</label><input id="um-user" value="${esc(u?.username||'')}" ${u?'disabled':''} placeholder="e.g. sai_kiran"></div>
-      <div class="field-wrap"><label class="field-lbl">Full Name</label><input id="um-name" value="${esc(u?.full_name||'')}" placeholder="Staff display name"></div>
+      <div class="field-wrap"><label class="field-lbl">Full Name *</label><input id="um-name" value="${esc(u?.full_name||'')}" placeholder="e.g. Kiran" oninput="onUmNameInput(this.value)"></div>
+      <div class="field-wrap"><label class="field-lbl">Username * (sai_&lt;name&gt;)</label><input id="um-user" value="${esc(u?.username||'')}" ${u?'disabled':''} placeholder="e.g. sai_kiran" oninput="_umUserEdited=true;this.value=this.value.toLowerCase().replace(/\s+/g,'')"></div>
       <div class="field-wrap"><label class="field-lbl">Role</label>
-        <select id="um-role" ${u && u.username.toLowerCase()==='saiinfotech' ? 'disabled' : ''}>
+        <select id="um-role" ${isPrim ? 'disabled' : ''}>
           <option value="staff" ${(u?.role||'staff')==='staff'?'selected':''}>Staff (Billing &amp; Inventory)</option>
           <option value="admin" ${(u?.role||'staff')==='admin'?'selected':''}>Admin (Full Access + Users)</option>
         </select>
       </div>
-      <div class="field-wrap"><label class="field-lbl">${u ? 'New Password (optional)' : 'Password * (min 6 chars, letter + number/symbol)'}</label>
-        <input id="um-pass" type="password" placeholder="${u ? 'Leave blank to keep existing' : 'Enter password'}">
+      <div class="field-wrap"><label class="field-lbl">Account Status</label>
+        <select id="um-status" ${isPrim ? 'disabled' : ''}>
+          <option value="approved" ${curSt==='approved'?'selected':''}>Approved (Active Login)</option>
+          <option value="pending" ${curSt==='pending'?'selected':''}>Pending Approval</option>
+          <option value="rejected" ${curSt==='rejected'?'selected':''}>Rejected (Blocked)</option>
+        </select>
       </div>
     </div>
-    <label class="chk-row"><input id="um-active" type="checkbox" ${u ? ((u.status||'approved')==='approved' && u.is_active ? 'checked' : '') : 'checked'}> Approved &amp; Active (allow login)</label>
+    <div class="field-wrap"><label class="field-lbl">${u ? 'New Password (optional — leave blank to keep existing)' : 'Password * (min 6 chars, letter + number/symbol)'}</label>
+      <div class="input-icon-box">
+        <span class="ico-l">🔒</span>
+        <input id="um-pass" type="password" placeholder="${u ? 'Leave blank to keep existing' : 'e.g. Staff@123'}">
+        <button type="button" class="ico-r" onclick="toggleInputEye('um-pass')">👁</button>
+      </div>
+    </div>
     <button class="btn btn-orange btn-lg btn-block" onclick="saveUserModal(${u?.id||'null'})">${u ? 'Update User' : 'Create Approved User'}</button>
   `;
   openModal("picker-modal");
+  setTimeout(() => document.getElementById(u ? "um-name" : "um-name")?.focus(), 60);
 }
 async function saveUserModal(uid) {
   try {
-    const activeChk = document.getElementById("um-active").checked;
+    const stVal = document.getElementById("um-status")?.value || "approved";
     const body = {
-      username: document.getElementById("um-user").value.trim(),
-      full_name: document.getElementById("um-name").value.trim(),
+      username: (document.getElementById("um-user").value || "").trim().toLowerCase().replace(/\s+/g, ""),
+      full_name: (document.getElementById("um-name").value || "").trim(),
       role: document.getElementById("um-role").value,
-      password: document.getElementById("um-pass").value,
-      status: activeChk ? "approved" : "pending",
-      is_active: activeChk
+      password: (document.getElementById("um-pass").value || "").trim(),
+      status: stVal,
+      is_active: stVal === "approved"
     };
+    if (!uid && !body.username) { toast("Username is required."); return; }
+    if (!body.full_name) { toast("Full Name is required."); return; }
     if (body.password) {
       const pwErr = validatePasswordPolicyJs(body.password);
       if (pwErr) { toast(pwErr); return; }
@@ -3888,7 +3889,7 @@ async function saveUserModal(uid) {
       toast("✓ User created");
     }
     closeModal("picker-modal");
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
 }
 function openResetPasswordModal(u) {
@@ -3903,8 +3904,20 @@ function openResetPasswordModal(u) {
       <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
     </div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Password policy: at least 6 characters, no spaces, with at least one letter and one number or symbol.</div>
-    <div class="field-wrap"><label class="field-lbl">New Password *</label><input id="pw-new" type="password" placeholder="Enter new password"></div>
-    <div class="field-wrap"><label class="field-lbl">Confirm New Password *</label><input id="pw-cnf" type="password" placeholder="Re-enter new password" onkeydown="if(event.key==='Enter')saveResetPasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")})"></div>
+    <div class="field-wrap"><label class="field-lbl">New Password *</label>
+      <div class="input-icon-box">
+        <span class="ico-l">🔒</span>
+        <input id="pw-new" type="password" placeholder="Enter new password">
+        <button type="button" class="ico-r" onclick="toggleInputEye('pw-new')">👁</button>
+      </div>
+    </div>
+    <div class="field-wrap"><label class="field-lbl">Confirm New Password *</label>
+      <div class="input-icon-box">
+        <span class="ico-l">🔒</span>
+        <input id="pw-cnf" type="password" placeholder="Re-enter new password" onkeydown="if(event.key==='Enter')saveResetPasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")})">
+        <button type="button" class="ico-r" onclick="toggleInputEye('pw-cnf')">👁</button>
+      </div>
+    </div>
     <button class="btn btn-orange btn-lg btn-block" onclick='saveResetPasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")})'>Reset Password</button>
   `;
   openModal("picker-modal");
@@ -3915,8 +3928,8 @@ async function saveResetPasswordModal(uid, uname) {
     toast("Admin privileges required.");
     return;
   }
-  const n1 = document.getElementById("pw-new").value;
-  const n2 = document.getElementById("pw-cnf").value;
+  const n1 = (document.getElementById("pw-new").value || "").trim();
+  const n2 = (document.getElementById("pw-cnf").value || "").trim();
   const pwErr = validatePasswordPolicyJs(n1);
   if (pwErr) { toast(pwErr); return; }
   if (n1 !== n2) { toast("Passwords do not match"); return; }
@@ -3931,14 +3944,14 @@ async function saveResetPasswordModal(uid, uname) {
     });
     closeModal("picker-modal");
     toast("✓ Password reset for @" + uname);
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
 }
 async function toggleUserActive(uid, active) {
   try {
     await api("/api/users/" + uid, { method: "PUT", body: JSON.stringify({ is_active: active, status: active ? "approved" : "pending" }) });
     toast(active ? "✓ User enabled" : "User disabled");
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
 }
 async function deleteUser(uid, uname) {
@@ -3946,7 +3959,7 @@ async function deleteUser(uid, uname) {
   try {
     await api("/api/users/" + uid, { method: "DELETE" });
     toast("User deleted");
-    loadUsers();
+    await loadUsers();
   } catch (e) { toast(e.message); }
 }
 
