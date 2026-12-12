@@ -125,6 +125,20 @@ def _token_secret() -> bytes:
     return hashlib.sha256(seed.encode("utf-8")).digest()
 
 
+def validate_password_policy(password: str) -> str:
+    """Validate password strength rules: >=6 chars, no whitespace, letter + digit/symbol."""
+    pwd = str(password or "")
+    if len(pwd) < 6:
+        raise ValueError("Password must be at least 6 characters long.")
+    if any(ch.isspace() for ch in pwd):
+        raise ValueError("Password cannot contain spaces or whitespace.")
+    has_letter = any(ch.isalpha() for ch in pwd)
+    has_num_or_sym = any(ch.isdigit() or not ch.isalnum() for ch in pwd)
+    if not (has_letter and has_num_or_sym):
+        raise ValueError("Password must contain at least one letter and one number or symbol.")
+    return pwd
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(12)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200000).hex()
@@ -1207,8 +1221,10 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             return json_resp({"ok": False, "error": "Full Name is required."}, status=400)
         if not re.match(r"^sai_[a-z0-9_]{2,}$", uname):
             return json_resp({"ok": False, "error": "Username must follow sai_<name> format (e.g. sai_akhil)."}, status=400)
-        if len(password) < 4:
-            return json_resp({"ok": False, "error": "Password must be at least 4 characters."}, status=400)
+        try:
+            validate_password_policy(password)
+        except ValueError as ve:
+            return json_resp({"ok": False, "error": str(ve)}, status=400)
         db_reg = DBAdapter(direct=False)
         try:
             existing_users = db_reg.fetchall("SELECT id, username FROM app_users")
@@ -1383,8 +1399,7 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
                 role = "staff"
             if len(uname) < 3 or not re.match(r"^[a-z0-9._-]+$", uname):
                 raise ValueError("Username must be at least 3 characters (letters, numbers, ., _, - only; e.g. sai_kiran).")
-            if len(password) < 4:
-                raise ValueError("Password must be at least 4 characters.")
+            validate_password_policy(password)
             existing_users = db.fetchall("SELECT id, username FROM app_users")
             if any(normalize_username(u["username"]) == normalize_username(uname) for u in existing_users):
                 raise ValueError(f"Username '{uname}' already exists.")
@@ -1402,31 +1417,50 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             created = db.fetchone("SELECT id, username, full_name, role, status, is_active, created_at, updated_at, last_login_at FROM app_users WHERE username = ?", (uname,))
             return json_resp({"ok": True, "user": _format_user_row(created)}, status=201)
 
-        if path == "/api/auth/change-password" and method == "POST":
-            sess_u = str((auth_identity or {}).get("username") or "").strip()
-            is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
-            req_target = str(payload.get("username") or sess_u).strip()
-            if not is_admin and normalize_username(req_target) != normalize_username(sess_u):
-                return json_resp({"ok": False, "error": "Forbidden: Staff can only change their own password."}, status=403)
+        def _lookup_target_user(ident_val: str):
+            raw_id = str(ident_val or "").strip()
+            if not raw_id:
+                return None
+            if raw_id.isdigit():
+                row = db.fetchone("SELECT id, username, password_hash, role FROM app_users WHERE id = ?", (int(raw_id),))
+                if row:
+                    return row
             all_u = db.fetchall("SELECT id, username, password_hash, role FROM app_users ORDER BY id ASC")
-            target = next((u for u in all_u if str(u.get("username") or "").strip().lower() == req_target.lower()), None)
-            if not target:
-                target = next((u for u in all_u if normalize_username(u.get("username") or "") == normalize_username(req_target)), None)
+            found = next((u for u in all_u if str(u.get("username") or "").strip().lower() == raw_id.lower()), None)
+            if not found:
+                found = next((u for u in all_u if normalize_username(u.get("username") or "") == normalize_username(raw_id)), None)
+            return found
+
+        if path == "/api/users/reset-password" and method == "POST":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Forbidden: Only Admin (SAI INFOTECH) can reset passwords."}, status=403)
+            ident = payload.get("user_id") if payload.get("user_id") is not None else (payload.get("id") if payload.get("id") is not None else payload.get("username"))
+            target = _lookup_target_user(str(ident or ""))
             if not target:
                 return json_resp({"ok": False, "error": "User not found."}, status=404)
-            if not is_admin:
-                cur_pw = str(payload.get("current_password") or "")
-                if not verify_password(cur_pw, target["password_hash"]):
-                    return json_resp({"ok": False, "error": "Current password is incorrect."}, status=400)
-            new_pw = str(payload.get("new_password") or payload.get("password") or "")
-            if len(new_pw) < 4:
-                raise ValueError("New password must be at least 4 characters.")
+            new_pw = validate_password_policy(str(payload.get("new_password") or payload.get("password") or ""))
             db.execute(
                 "UPDATE app_users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (hash_password(new_pw), target["id"]),
             )
             db.commit()
-            return json_resp({"ok": True})
+            return json_resp({"ok": True, "username": target["username"]})
+
+        if path == "/api/auth/change-password" and method == "POST":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Forbidden: Only Admin (SAI INFOTECH) can reset passwords."}, status=403)
+            sess_u = str((auth_identity or {}).get("username") or "").strip()
+            req_target = str(payload.get("username") or sess_u).strip()
+            target = _lookup_target_user(req_target)
+            if not target:
+                return json_resp({"ok": False, "error": "User not found."}, status=404)
+            new_pw = validate_password_policy(str(payload.get("new_password") or payload.get("password") or ""))
+            db.execute(
+                "UPDATE app_users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (hash_password(new_pw), target["id"]),
+            )
+            db.commit()
+            return json_resp({"ok": True, "username": target["username"]})
 
         if path.startswith("/api/users/") and path.endswith("/approve") and method == "POST":
             if str((auth_identity or {}).get("role") or "").lower() != "admin":
@@ -1463,33 +1497,19 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             return json_resp({"ok": True, "user": _format_user_row(updated)})
 
         if path.startswith("/api/users/") and path.endswith("/password") and method == "POST":
+            if str((auth_identity or {}).get("role") or "").lower() != "admin":
+                return json_resp({"ok": False, "error": "Forbidden: Only Admin (SAI INFOTECH) can reset passwords."}, status=403)
             ident = path[len("/api/users/"):-len("/password")].strip("/")
-            if ident.isdigit():
-                target = db.fetchone("SELECT id, username, password_hash, role FROM app_users WHERE id = ?", (int(ident),))
-            else:
-                all_u = db.fetchall("SELECT id, username, password_hash, role FROM app_users ORDER BY id ASC")
-                target = next((u for u in all_u if str(u.get("username") or "").strip().lower() == ident.lower()), None)
-                if not target:
-                    target = next((u for u in all_u if normalize_username(u.get("username") or "") == normalize_username(ident)), None)
+            target = _lookup_target_user(ident)
             if not target:
                 return json_resp({"ok": False, "error": "User not found."}, status=404)
-            is_admin = str((auth_identity or {}).get("role") or "").lower() == "admin"
-            is_self = normalize_username(target["username"]) == normalize_username((auth_identity or {}).get("username") or "")
-            if not is_admin and not is_self:
-                return json_resp({"ok": False, "error": "Forbidden: Staff can only change their own password."}, status=403)
-            if not is_admin:
-                cur_pw = str(payload.get("current_password") or "")
-                if not verify_password(cur_pw, target["password_hash"]):
-                    return json_resp({"ok": False, "error": "Current password is incorrect."}, status=400)
-            new_pw = str(payload.get("new_password") or payload.get("password") or "")
-            if len(new_pw) < 4:
-                raise ValueError("New password must be at least 4 characters.")
+            new_pw = validate_password_policy(str(payload.get("new_password") or payload.get("password") or ""))
             db.execute(
                 "UPDATE app_users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (hash_password(new_pw), target["id"]),
             )
             db.commit()
-            return json_resp({"ok": True})
+            return json_resp({"ok": True, "username": target["username"]})
 
         if path.startswith("/api/users/") and method in ("PUT", "POST"):
             if str((auth_identity or {}).get("role") or "").lower() != "admin":
@@ -1519,8 +1539,7 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
             act_val = is_act_bool if db.kind == "postgres" else (1 if is_act_bool else 0)
             new_pw = str(payload.get("password") or "")
             if new_pw:
-                if len(new_pw) < 4:
-                    raise ValueError("Password must be at least 4 characters.")
+                validate_password_policy(new_pw)
                 db.execute(
                     "UPDATE app_users SET full_name=?, role=?, status=?, is_active=?, password_hash=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
                     (full_name, role, status_val, act_val, hash_password(new_pw), target["id"]),
@@ -2139,7 +2158,7 @@ def handle_api_request(method: str, path: str, query_string: str = "", body_byte
                 "items": q.get("items") or [],
                 "notes": f"Converted from {q_no}",
             }
-            saved_inv = _save_invoice_record(db, inv_payload, from_sync=False)
+            saved_inv = _save_invoice_record(db, inv_payload, from_sync=False, auth_identity=auth_identity)
             db.execute("UPDATE quotations SET status='CONVERTED', updated_at=CURRENT_TIMESTAMP WHERE quotation_no=?", (q_no,))
             db.commit()
             return json_resp({"ok": True, "invoice": saved_inv}, status=201)

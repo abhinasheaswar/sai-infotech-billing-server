@@ -576,8 +576,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           <input id="reg-user" placeholder="e.g. sai_akhil" oninput="_regUserEdited=true;this.value=this.value.toLowerCase().replace(/\s+/g,'')">
         </div>
         <div class="field-wrap">
-          <label class="field-lbl">Password * (min 4 characters)</label>
-          <input id="reg-pass" type="password" placeholder="Enter password">
+          <label class="field-lbl">Password * (min 6 chars, letter + number/symbol)</label>
+          <input id="reg-pass" type="password" placeholder="e.g. Staff@123">
         </div>
         <div class="field-wrap">
           <label class="field-lbl">Confirm Password *</label>
@@ -601,7 +601,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </div>
   <div class="topbar-right">
-    <button class="user-pill" id="top-user-pill" title="Account &amp; Password" onclick="onUserPillClick()">👤 saiinfotech</button>
+    <button class="user-pill" id="top-user-pill" title="Signed in Account" onclick="onUserPillClick()">👤 saiinfotech</button>
     <select class="top-select" id="top-zoom-sel" title="UI Scale / Zoom (Ctrl+ / Ctrl-)" onchange="setAppZoom(this.value)">
       <option value="80">80%</option>
       <option value="90">90%</option>
@@ -952,7 +952,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div style="font-size:12px;color:var(--muted);margin-top:2px;">Approve staff registration requests, reset passwords &amp; view staff billing reports</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-soft" onclick="openSelfPasswordModal()">🔑 Change My Password</button>
+          <button class="btn btn-soft" onclick="openResetPasswordModal({ id: 0, username: CURRENT_USER.username || 'saiinfotech', full_name: CURRENT_USER.full_name || 'SAI INFOTECH' })">🔑 Reset My Password</button>
           <button class="btn btn-orange" id="btn-add-user" onclick="openUserModal()">+ Create Staff / User</button>
         </div>
       </div>
@@ -1086,8 +1086,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
               <div style="font-size:12px;color:var(--muted);" id="set-acc-user">Signed in as saiinfotech</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-soft btn-sm" id="set-self-pw-btn" onclick="openSelfPasswordModal()">🔑 Change My Password</button>
-              <button class="btn btn-soft btn-sm" id="set-manage-users-btn" style="display:none;" onclick="switchSection('users')">🛡️ Manage Users</button>
+              <button class="btn btn-soft btn-sm" id="set-manage-users-btn" style="display:none;" onclick="switchSection('users')">🛡️ Manage Users &amp; Reset PW</button>
               <button class="btn btn-red-soft btn-sm" onclick="logoutUser()">Sign Out</button>
             </div>
           </div>
@@ -1429,6 +1428,15 @@ function toggleLoginMode(registerMode) {
     setTimeout(() => document.getElementById("reg-name")?.focus(), 60);
   }
 }
+function validatePasswordPolicyJs(pwd) {
+  const s = String(pwd || "");
+  if (s.length < 6) return "Password must be at least 6 characters long.";
+  if (/\s/.test(s)) return "Password cannot contain spaces or whitespace.";
+  if (!/[A-Za-z]/.test(s) || !/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(s)) {
+    return "Password must include at least one letter and one number or symbol.";
+  }
+  return "";
+}
 async function submitRegister() {
   const fullName = (document.getElementById("reg-name")?.value || "").trim();
   const uname = (document.getElementById("reg-user")?.value || "").trim().toLowerCase().replace(/\s+/g, "");
@@ -1443,7 +1451,8 @@ async function submitRegister() {
     return;
   }
   if (!p1 || !p2) { errEl.textContent = "Password and Confirm Password are required."; errEl.style.display = "block"; return; }
-  if (p1.length < 4) { errEl.textContent = "Password must be at least 4 characters."; errEl.style.display = "block"; return; }
+  const pwErr = validatePasswordPolicyJs(p1);
+  if (pwErr) { errEl.textContent = pwErr; errEl.style.display = "block"; return; }
   if (p1 !== p2) { errEl.textContent = "Password and Confirm Password do not match."; errEl.style.display = "block"; return; }
   try {
     const res = await fetch("/api/auth/register", {
@@ -1525,7 +1534,7 @@ function logoutUser() {
 }
 function onUserPillClick() {
   if ((CURRENT_USER.role || "staff").toLowerCase() === "admin") switchSection("users");
-  else openSelfPasswordModal();
+  else toast("Signed in as " + (CURRENT_USER.full_name || CURRENT_USER.username) + " (Staff) — Contact SAI INFOTECH Admin for password resets.");
 }
 function refreshUserBadges() {
   const pill = document.getElementById("top-user-pill");
@@ -1536,7 +1545,7 @@ function refreshUserBadges() {
   CAN_MANAGE_USERS = isAdmin;
   if (pill) {
     pill.textContent = isAdmin && PENDING_USERS_COUNT > 0 ? `👤 ${disp} • ADMIN (${PENDING_USERS_COUNT} pending)` : `👤 ${disp} • ${r}`;
-    pill.title = isAdmin ? "Admin User Management & Pending Requests" : "Change My Password";
+    pill.title = isAdmin ? "Admin User Management & Pending Requests" : "Signed in Staff Account";
   }
   const acc = document.getElementById("set-acc-user");
   if (acc) acc.textContent = `Signed in as ${disp} (@${u} • ${r})`;
@@ -1620,7 +1629,7 @@ function closeModal(id) { document.getElementById(id).classList.remove("open"); 
 // --- NAVIGATION ---
 function switchSection(sec, opts = {}) {
   if (sec === "users" && CURRENT_USER.role !== "admin") {
-    openSelfPasswordModal();
+    toast("Admin privileges required.");
     return;
   }
   CURRENT_SEC = sec;
@@ -1918,20 +1927,31 @@ function addOrIncrementCartItem(item) {
     Number(Number(it.rate || 0).toFixed(2)) === rateV
   );
   if (existing) {
-    existing.qty = Number((Number(existing.qty || 0) + addQty).toFixed(3));
+    let nextQ = Number((Number(existing.qty || 0) + addQty).toFixed(3));
     if (item.stock_qty !== undefined && item.stock_qty !== null) existing.stock_qty = Number(item.stock_qty);
+    if (DOC_MODE === "invoice" && existing.stock_qty !== null && existing.stock_qty > 0 && nextQ > existing.stock_qty) {
+      toast(`⚠ Only ${existing.stock_qty} in stock for ${existing.description}`);
+      if (item.capToStock) nextQ = existing.stock_qty;
+    }
+    existing.qty = nextQ;
   } else {
     const defGst = Number(COMPANY.default_gst_rate ?? 18);
     const baseGst = item.base_gst_rate !== undefined ? Number(item.base_gst_rate) : Number(item.gst_rate ?? defGst);
+    const stkVal = item.stock_qty !== undefined && item.stock_qty !== null ? Number(item.stock_qty) : null;
+    let initQ = addQty;
+    if (DOC_MODE === "invoice" && stkVal !== null && stkVal > 0 && initQ > stkVal) {
+      toast(`⚠ Only ${stkVal} in stock for ${item.description}`);
+      if (item.capToStock) initQ = stkVal;
+    }
     DOC_ITEMS.push({
       description: item.description,
       hsn: item.hsn || "",
-      qty: addQty,
+      qty: initQ,
       rate: Number(item.rate || 0),
       discount: Number(item.discount || 0),
       gst_rate: DOC_IS_GST ? Number(item.gst_rate ?? baseGst) : 0,
       base_gst_rate: baseGst,
-      stock_qty: item.stock_qty !== undefined && item.stock_qty !== null ? Number(item.stock_qty) : null
+      stock_qty: stkVal
     });
   }
   renderDocItems();
@@ -1996,7 +2016,7 @@ function pickCartQuickProduct(p) {
     description: p.name, hsn: p.hsn_code || "", qty: 1,
     rate: Number(p.last_rate || 0), discount: 0, discount_mode: "flat", discount_val: 0,
     gst_rate: DOC_IS_GST ? rawGst : 0, base_gst_rate: rawGst,
-    stock_qty: Number(p.stock_qty ?? 0)
+    stock_qty: Number(p.stock_qty ?? 0), capToStock: true
   });
   const inp = document.getElementById("df-cart-search");
   if (inp) { inp.value = ""; inp.focus(); }
@@ -2096,9 +2116,15 @@ function renderDocItems() {
   }).join("");
 }
 function stepItemQty(idx, delta) {
-  const cur = parseFloat(DOC_ITEMS[idx].qty) || 0;
-  DOC_ITEMS[idx].qty = Number(Math.max(1, cur + delta).toFixed(3));
-  DOC_ITEMS[idx].discount = computeItemDiscountAmt(DOC_ITEMS[idx]);
+  const it = DOC_ITEMS[idx];
+  if (!it) return;
+  const cur = parseFloat(it.qty) || 0;
+  let nextQ = Number(Math.max(1, cur + delta).toFixed(3));
+  if (DOC_MODE === "invoice" && it.stock_qty !== null && it.stock_qty !== undefined && Number(it.stock_qty) > 0 && nextQ > Number(it.stock_qty)) {
+    toast(`⚠ Only ${it.stock_qty} in stock for ${it.description}`);
+  }
+  it.qty = nextQ;
+  it.discount = computeItemDiscountAmt(it);
   renderDocItems();
   recalcDoc();
 }
@@ -3229,8 +3255,10 @@ function renderCartModal() {
 }
 async function instantCheckoutCart() {
   if (!CART_ITEMS.length) return;
-  const cname = autocorrectJs(document.getElementById("cart-cust-name")?.value || "") || "Walk-in Customer";
   const cphone = (document.getElementById("cart-cust-phone")?.value || "").trim();
+  const digits = cphone.replace(/\D/g, "");
+  const matchedCust = digits.length >= 7 ? ALL_CUSTOMERS.find(c => String(c.phone_key || c.phone || "").replace(/\D/g, "").endsWith(digits.slice(-10))) : null;
+  const cname = autocorrectJs(document.getElementById("cart-cust-name")?.value || matchedCust?.name || "") || "Walk-in Customer";
   const { subtotal, discAmt, total } = getCartTotals();
   let invNo = "";
   try {
@@ -3256,8 +3284,8 @@ async function instantCheckoutCart() {
     invoice_date: todayDMY(),
     customer: cname,
     customer_phone: cphone,
-    customer_address: "",
-    customer_gstin: "",
+    customer_address: autocorrectJs(matchedCust?.address || ""),
+    customer_gstin: String(matchedCust?.gstin || "").toUpperCase(),
     bill_type: CART_IS_GST ? "GST Invoice" : "Non-GST Bill",
     tax_mode: CART_IS_GST ? "Intra-state (CGST + SGST)" : "Non-GST",
     tax_rate: CART_IS_GST ? (COMPANY.default_gst_rate || 18) : 0,
@@ -3308,7 +3336,12 @@ async function checkoutCartToBill() {
   closeModal("picker-modal");
   const alreadyInBill = CURRENT_SEC === "bills" && document.getElementById("doc-create-view")?.style.display === "block" && DOC_MODE === "invoice";
   if (!alreadyInBill) await openDocForm("invoice");
-  if (cphone) document.getElementById("df-phone").value = cphone;
+  if (cphone) {
+    document.getElementById("df-phone").value = cphone;
+    const digits = cphone.replace(/\D/g, "");
+    const matchedCust = digits.length >= 7 ? ALL_CUSTOMERS.find(c => String(c.phone_key || c.phone || "").replace(/\D/g, "").endsWith(digits.slice(-10))) : null;
+    if (matchedCust) applyCustomerToForm(matchedCust, true);
+  }
   if (cname) document.getElementById("df-name").value = cname;
   setDocBillType(CART_IS_GST);
   if (CART_DISC_VAL > 0) {
@@ -3784,7 +3817,7 @@ function renderUsersList() {
         ${CAN_MANAGE_USERS && ust !== "approved" ? `<button class="btn btn-green-soft btn-sm" onclick="approveUser(${u.id})">✓ Approve</button>` : ""}
         ${CAN_MANAGE_USERS && ust === "pending" ? `<button class="btn btn-red-soft btn-sm" onclick="rejectUser(${u.id})">✕ Reject</button>` : ""}
         ${CAN_MANAGE_USERS ? `<button class="btn btn-soft btn-sm" onclick='openUserModal(${JSON.stringify(u)})'>Edit</button>` : ""}
-        ${(CAN_MANAGE_USERS || isSelf) ? `<button class="btn btn-outline btn-sm" onclick='openPasswordModal(${JSON.stringify(u)}, ${!CAN_MANAGE_USERS})'>🔑 Reset PW</button>` : ""}
+        ${CAN_MANAGE_USERS ? `<button class="btn btn-outline btn-sm" onclick='openResetPasswordModal(${JSON.stringify(u)})'>🔑 Reset Password</button>` : ""}
         ${(CAN_MANAGE_USERS && !isPrimary && !isSelf) ? `<button class="btn btn-red-soft btn-sm" onclick='deleteUser(${u.id}, ${JSON.stringify(u.username)})'>🗑</button>` : ""}
       </div>
     </div>`;
@@ -3820,7 +3853,7 @@ function openUserModal(u = null) {
           <option value="admin" ${(u?.role||'staff')==='admin'?'selected':''}>Admin (Full Access + Users)</option>
         </select>
       </div>
-      <div class="field-wrap"><label class="field-lbl">${u ? 'New Password (optional)' : 'Password * (min 4 chars)'}</label>
+      <div class="field-wrap"><label class="field-lbl">${u ? 'New Password (optional)' : 'Password * (min 6 chars, letter + number/symbol)'}</label>
         <input id="um-pass" type="password" placeholder="${u ? 'Leave blank to keep existing' : 'Enter password'}">
       </div>
     </div>
@@ -3840,6 +3873,13 @@ async function saveUserModal(uid) {
       status: activeChk ? "approved" : "pending",
       is_active: activeChk
     };
+    if (body.password) {
+      const pwErr = validatePasswordPolicyJs(body.password);
+      if (pwErr) { toast(pwErr); return; }
+    } else if (!uid) {
+      toast("Password is required.");
+      return;
+    }
     if (uid) {
       await api("/api/users/" + uid, { method: "PUT", body: JSON.stringify(body) });
       toast("✓ User updated");
@@ -3851,40 +3891,47 @@ async function saveUserModal(uid) {
     loadUsers();
   } catch (e) { toast(e.message); }
 }
-function openSelfPasswordModal() {
-  const me = { id: 0, username: CURRENT_USER.username || "staff" };
-  openPasswordModal(me, CURRENT_USER.role !== "admin", true);
-}
-function openPasswordModal(u, askCurrent = false, isSelfEndpoint = false) {
+function openResetPasswordModal(u) {
+  if (!CAN_MANAGE_USERS || (CURRENT_USER.role || "").toLowerCase() !== "admin") {
+    toast("Admin privileges required.");
+    return;
+  }
+  const disp = u.full_name || u.username || "";
   document.getElementById("picker-body").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 class="section-title" style="margin:0;">Change Password • @${esc(u.username)}</h3>
+      <h3 class="section-title" style="margin:0;">Reset Password • ${esc(disp)} (@${esc(u.username)})</h3>
       <button class="btn btn-soft btn-sm" onclick="closeModal('picker-modal')">Close</button>
     </div>
-    ${askCurrent ? `<div class="field-wrap"><label class="field-lbl">Current Password *</label><input id="pw-cur" type="password"></div>` : ""}
-    <div class="field-wrap"><label class="field-lbl">New Password * (min 4 chars)</label><input id="pw-new" type="password"></div>
-    <div class="field-wrap"><label class="field-lbl">Confirm New Password *</label><input id="pw-cnf" type="password"></div>
-    <button class="btn btn-orange btn-lg btn-block" onclick='savePasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")}, ${askCurrent}, ${isSelfEndpoint})'>Update Password</button>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Password policy: at least 6 characters, no spaces, with at least one letter and one number or symbol.</div>
+    <div class="field-wrap"><label class="field-lbl">New Password *</label><input id="pw-new" type="password" placeholder="Enter new password"></div>
+    <div class="field-wrap"><label class="field-lbl">Confirm New Password *</label><input id="pw-cnf" type="password" placeholder="Re-enter new password" onkeydown="if(event.key==='Enter')saveResetPasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")})"></div>
+    <button class="btn btn-orange btn-lg btn-block" onclick='saveResetPasswordModal(${Number(u.id||0)}, ${JSON.stringify(u.username||"")})'>Reset Password</button>
   `;
   openModal("picker-modal");
+  setTimeout(() => document.getElementById("pw-new")?.focus(), 60);
 }
-async function savePasswordModal(uid, uname, askCurrent, isSelfEndpoint) {
+async function saveResetPasswordModal(uid, uname) {
+  if (!CAN_MANAGE_USERS || (CURRENT_USER.role || "").toLowerCase() !== "admin") {
+    toast("Admin privileges required.");
+    return;
+  }
   const n1 = document.getElementById("pw-new").value;
   const n2 = document.getElementById("pw-cnf").value;
-  if (n1.length < 4) { toast("Password must be at least 4 characters"); return; }
+  const pwErr = validatePasswordPolicyJs(n1);
+  if (pwErr) { toast(pwErr); return; }
   if (n1 !== n2) { toast("Passwords do not match"); return; }
   try {
-    const endpoint = isSelfEndpoint ? "/api/auth/change-password" : `/api/users/${uid}/password`;
-    await api(endpoint, {
+    await api("/api/users/reset-password", {
       method: "POST",
       body: JSON.stringify({
+        user_id: uid || null,
         username: uname,
-        current_password: askCurrent ? (document.getElementById("pw-cur")?.value || "") : "",
         new_password: n1
       })
     });
     closeModal("picker-modal");
-    toast("✓ Password updated");
+    toast("✓ Password reset for @" + uname);
+    loadUsers();
   } catch (e) { toast(e.message); }
 }
 async function toggleUserActive(uid, active) {

@@ -64,7 +64,7 @@ except ImportError:
             body_bytes=body,
             headers=headers,
         )
-        reasons = {200: "OK", 201: "Created", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 500: "Internal Server Error"}
+        reasons = {200: "OK", 201: "Created", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 409: "Conflict", 500: "Internal Server Error"}
         status_str = f"{status_code} {reasons.get(status_code, 'OK')}"
         resp_headers = [("Content-Type", ctype), ("Content-Length", str(len(payload)))] + list(CORS_HEADERS.items())
         start_response(status_str, resp_headers)
